@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Visor Global de Cámaras Públicas (Windy + Redes Viales + En Vivo)</title>
+  <title>Visor Global de Cámaras Públicas (13 Redes Viales + Windy + En Vivo)</title>
 
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -75,7 +75,7 @@
       top: 14px;
       left: 14px;
       z-index: 15;
-      width: 330px;
+      width: 335px;
       max-width: calc(100vw - 28px);
       max-height: calc(100vh - 64px);
       overflow-y: auto;
@@ -178,12 +178,23 @@
       padding: 9px;
       margin-bottom: 9px;
     }
+    .network-box-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
     .network-box label {
       color: #fde68a;
       font-weight: 600;
       font-size: 0.74rem;
-      display: block;
-      margin-bottom: 5px;
+    }
+    .network-count-pill {
+      font-size: 0.69rem;
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.16);
+      padding: 1px 6px;
+      border-radius: 999px;
     }
     .network-row {
       display: grid;
@@ -191,6 +202,22 @@
       gap: 6px;
     }
     .network-row button { width: auto; padding: 7px 10px; font-size: 0.76rem; }
+    .loaded-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 6px;
+    }
+    .loaded-tag {
+      font-size: 0.67rem;
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fef3c7;
+      padding: 2px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .loaded-tag:hover { background: rgba(245, 158, 11, 0.32); }
 
     .live-banner-toggle {
       display: flex;
@@ -304,11 +331,7 @@
       box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.35);
     }
 
-    .radar-scope {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 5px;
-    }
+    .radar-scope { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
     .radar-scope button {
       padding: 4px 6px;
       font-size: 0.72rem;
@@ -361,14 +384,10 @@
       align-items: center;
       gap: 5px;
     }
-    .radar-card-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 5px;
-    }
+    .radar-card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
     .radar-card-actions button { padding: 4px 6px; font-size: 0.71rem; }
 
-    /* Pines de timelapse Windy */
+    /* Pines */
     .cam-marker {
       width: 13px;
       height: 13px;
@@ -381,7 +400,6 @@
     }
     .cam-marker:hover { transform: scale(1.35); }
 
-    /* Pines de Redes Viales Oficiales (naranja de alta precisión) */
     .traffic-pin {
       width: 16px;
       height: 16px;
@@ -399,7 +417,6 @@
       transform: scale(1.4);
     }
 
-    /* Pines EN VIVO prioritarios */
     .live-pin-wrap {
       position: relative;
       display: flex;
@@ -478,7 +495,7 @@
     }
     body.hide-labels .live-pin-label { display: none; }
 
-    /* Burbujas de clustering */
+    /* Clusters */
     .cluster-marker {
       display: flex;
       align-items: center;
@@ -499,12 +516,10 @@
     .cluster-md { width: 38px; height: 38px; background: rgba(99, 102, 241, 0.88); font-size: 0.8rem; }
     .cluster-lg { width: 46px; height: 46px; background: rgba(147, 51, 234, 0.9); font-size: 0.83rem; }
 
-    /* Clusters ámbar/naranja para Redes Viales */
     .cluster-traffic-sm { width: 32px; height: 32px; background: rgba(217, 119, 6, 0.92); z-index: 4; }
     .cluster-traffic-md { width: 40px; height: 40px; background: rgba(234, 88, 12, 0.94); font-size: 0.8rem; z-index: 4; }
     .cluster-traffic-lg { width: 48px; height: 48px; background: rgba(194, 65, 12, 0.95); font-size: 0.84rem; z-index: 4; }
 
-    /* Barra inferior */
     .attribution-bar {
       position: absolute;
       bottom: 10px;
@@ -514,7 +529,7 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 6px 10px;
-      font-size: 0.73rem;
+      font-size: 0.72rem;
       color: var(--muted);
     }
     .attribution-bar a { color: var(--windy); text-decoration: none; }
@@ -735,7 +750,7 @@
   <!-- Panel izquierdo -->
   <aside class="controls">
     <h1>Visor Global de Cámaras</h1>
-    <p class="subtitle">Windy + Redes Viales Oficiales + Enlaces propios</p>
+    <p class="subtitle">13 Redes Viales + Windy + Enlaces propios</p>
 
     <div class="basemap-switch" role="group" aria-label="Tipo de mapa">
       <button type="button" id="btnMapDark" class="active">Mapa oscuro</button>
@@ -749,23 +764,24 @@
 
     <div class="quick-jumps">
       <button type="button" data-jump="-66.59,8.0,5">Venezuela</button>
-      <button type="button" data-jump="-80.19,25.76,6">Florida</button>
+      <button type="button" data-jump="-97.74,30.26,5">EE. UU.</button>
       <button type="button" data-jump="2.35,46.8,4">Europa</button>
-      <button type="button" data-jump="-25,22,2">Mundo</button>
+      <button type="button" data-jump="103.82,1.35,5">Asia</button>
     </div>
 
-    <!-- Nuevo: Catálogo de Redes Viales Oficiales (GPS exacto) -->
+    <!-- Catálogo dinámico de Redes Viales Oficiales -->
     <div class="network-box">
-      <label for="trafficNetworkSelect">Redes Viales Oficiales (GPS exacto de calle)</label>
+      <div class="network-box-header">
+        <label for="trafficNetworkSelect">Redes Viales Oficiales (GPS exacto)</label>
+        <span id="trafficCatalogCount" class="network-count-pill">Cargando...</span>
+      </div>
       <div class="network-row">
         <select id="trafficNetworkSelect">
-          <option value="caltrans_la">Los Ángeles (Caltrans HLS)</option>
-          <option value="caltrans_sf">San Francisco / Bahía (Caltrans HLS)</option>
-          <option value="caltrans_sd">San Diego (Caltrans HLS)</option>
-          <option value="tfl_london">Londres (TfL JamCams MP4)</option>
+          <option value="caltrans_la">Los Ángeles (Caltrans D7)</option>
         </select>
         <button type="button" id="loadTrafficBtn" class="btn-traffic">Cargar</button>
       </div>
+      <div id="loadedNetworkTags" class="loaded-tags"></div>
     </div>
 
     <label class="live-banner-toggle" title="Oculta timelapses azules y deja solo cámaras en vivo y redes viales">
@@ -828,7 +844,7 @@
     <div id="statusBox" class="status">Iniciando mapa...</div>
   </aside>
 
-  <!-- Botón y Panel Derecho: Radar de Cámaras En Vivo -->
+  <!-- Botón y Panel Derecho: Radar En Vivo -->
   <button type="button" id="radarToggleBtn" class="radar-toggle-btn">
     Radar En Vivo (0)
   </button>
@@ -850,9 +866,9 @@
   </aside>
 
   <footer class="attribution-bar">
-    Datos:
-    <a href="https://www.windy.com/" target="_blank" rel="noopener noreferrer">windy.com</a> ·
-    Caltrans · TfL Open Data
+    Fuentes:
+    <a href="https://www.windy.com/" target="_blank" rel="noopener noreferrer">Windy</a> ·
+    Caltrans · NYC DOT · Austin · Calgary · TfL · Fintraffic · LTA SG
   </footer>
 
   <!-- Modal: Pegar enlace propio -->
@@ -986,14 +1002,9 @@
     const MAX_MOSAIC = 4;
     const STORAGE_KEY = "visor_camaras_custom_v1";
 
-    const NETWORK_CENTERS = {
-      caltrans_la: [-118.2437, 34.0522, 10],
-      caltrans_sf: [-122.2711, 37.8044, 10],
-      caltrans_sd: [-117.1611, 32.7157, 10],
-      tfl_london:  [-0.1276, 51.5072, 11]
-    };
-
     const state = {
+      trafficCatalog: new Map(), // key -> { key, region, name, mediaType, center, zoom }
+      loadedNetworks: new Map(), // key -> { name, count, center, zoom }
       windyById: new Map(),
       trafficById: new Map(),
       liveById: new Map(),
@@ -1062,8 +1073,10 @@
       placeSearchForm: document.getElementById("placeSearchForm"),
       placeSearchInput: document.getElementById("placeSearchInput"),
       placeSearchBtn: document.getElementById("placeSearchBtn"),
+      trafficCatalogCount: document.getElementById("trafficCatalogCount"),
       trafficNetworkSelect: document.getElementById("trafficNetworkSelect"),
       loadTrafficBtn: document.getElementById("loadTrafficBtn"),
+      loadedNetworkTags: document.getElementById("loadedNetworkTags"),
       category: document.getElementById("categoryFilter"),
       gridDensity: document.getElementById("gridDensity"),
       toggleOnlyLive: document.getElementById("toggleOnlyLive"),
@@ -1186,7 +1199,60 @@
       }
     });
 
-    // 2. Detección inteligente de enlaces (incluye canal YouTube UC... y MP4)
+    // 2. Cargar menú dinámico de Redes Viales desde /api/traffic?list=1
+    async function loadTrafficCatalogMenu() {
+      try {
+        const res = await fetch("/api/traffic?list=1");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const networks = Array.isArray(data.networks) ? data.networks : [];
+
+        state.trafficCatalog.clear();
+        els.trafficNetworkSelect.innerHTML = "";
+
+        const grouped = new Map();
+        for (const net of networks) {
+          state.trafficCatalog.set(net.key, net);
+          if (!grouped.has(net.region)) grouped.set(net.region, []);
+          grouped.get(net.region).push(net);
+        }
+
+        for (const [region, list] of grouped.entries()) {
+          const groupEl = document.createElement("optgroup");
+          groupEl.label = region;
+          for (const net of list) {
+            const opt = document.createElement("option");
+            opt.value = net.key;
+            opt.textContent = `${net.name} · ${net.mediaType}`;
+            groupEl.appendChild(opt);
+          }
+          els.trafficNetworkSelect.appendChild(groupEl);
+        }
+
+        els.trafficCatalogCount.textContent = `${networks.length} redes`;
+      } catch (err) {
+        els.trafficCatalogCount.textContent = "Error menú";
+        console.warn("No se pudo cargar catálogo de redes:", err.message);
+      }
+    }
+
+    function renderLoadedNetworkTags() {
+      els.loadedNetworkTags.innerHTML = "";
+      for (const [key, info] of state.loadedNetworks.entries()) {
+        const tag = document.createElement("span");
+        tag.className = "loaded-tag";
+        tag.textContent = `${info.shortName} (${info.count})`;
+        tag.title = `Clic para volar a ${info.name}`;
+        tag.addEventListener("click", () => {
+          if (info.center) {
+            map.flyTo({ center: info.center, zoom: info.zoom || 10, essential: true });
+          }
+        });
+        els.loadedNetworkTags.appendChild(tag);
+      }
+    }
+
+    // 3. Detección inteligente de enlaces
     function extractYouTubeId(url) {
       const match = url.match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|live\/|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
       return match ? match[1] : null;
@@ -1239,7 +1305,7 @@
       return { lat, lng };
     }
 
-    // 3. Enlaces locales (localStorage)
+    // 4. Enlaces locales (localStorage)
     function loadCustomCameras() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -1319,10 +1385,7 @@
       }
     }
 
-    // 4. Motores de capas separadas:
-    //    - cameras-timelapse: Windy Timelapse (clusters azules)
-    //    - cameras-traffic: Redes Viales Oficiales Caltrans/TfL (clusters naranjas)
-    //    - liveMarkers: Pines DOM prioritarios con pulso (Mis enlaces, streams.json, Windy Live)
+    // 5. Capas separadas con clustering independiente
     function initClusterSources() {
       map.addSource("cameras-timelapse", {
         type: "geojson",
@@ -1513,7 +1576,6 @@
             });
           }
           marker = new maplibregl.Marker({ element: el }).setLngLat(coords).addTo(map);
-          marker._uid = isCluster ? null : p.uid;
         } else {
           marker.setLngLat(coords);
           if (!isCluster) {
@@ -1529,7 +1591,6 @@
       state.trafficMarkers = next;
     }
 
-    // Recolecta señales EN VIVO (para pines prioritarios y Radar En Vivo)
     function collectAllRadarEntries() {
       const list = [];
 
@@ -1573,7 +1634,7 @@
           list.push({
             uid: `t_${id}`,
             kind: "traffic",
-            priorityPin: false, // Se dibuja en su propia capa de clusters naranjas para máximo rendimiento
+            priorityPin: false,
             lat: cam.lat,
             lng: cam.lng,
             title: cam.title,
@@ -1682,10 +1743,8 @@
       const allEntries = collectAllRadarEntries();
       const bounds = map.getBounds();
       const center = map.getCenter();
-
       const inView = allEntries.filter(e => bounds.contains([e.lng, e.lat]));
 
-      // Montar pines prioritarios (Mis enlaces, streams.json, Windy Live)
       const visiblePriorityIds = new Set();
       for (const entry of inView) {
         if (!entry.priorityPin) continue;
@@ -1710,7 +1769,6 @@
         }
       }
 
-      // Ordenar lista del Radar por cercanía al centro del mapa
       const listToShow = (state.radarScope === "view" ? inView : allEntries).slice();
       listToShow.sort((a, b) => {
         const da = (a.lat - center.lat) ** 2 + (a.lng - center.lng) ** 2;
@@ -1725,12 +1783,11 @@
 
     function renderRadarList(entries) {
       els.radarList.innerHTML = "";
-
       if (entries.length === 0) {
         const empty = document.createElement("div");
         empty.className = "radar-empty";
         empty.textContent = state.radarScope === "view"
-          ? "No hay señales en vivo en esta vista. Carga una Red Vial Oficial arriba a la izquierda, busca en otra zona o pega tu enlace."
+          ? "No hay señales en vivo en esta vista. Carga una Red Vial Oficial arriba a la izquierda o pega tu enlace."
           : "Aún no hay señales en vivo cargadas.";
         els.radarList.appendChild(empty);
         return;
@@ -1779,15 +1836,15 @@
       }
     }
 
-    // 5. Cargar Red Vial Oficial (Caltrans / TfL)
+    // 6. Cargar Red Vial Oficial
     async function loadOfficialTrafficNetwork() {
       if (state.loadingTraffic) return;
       const networkKey = els.trafficNetworkSelect.value;
-      const jump = NETWORK_CENTERS[networkKey];
+      const meta = state.trafficCatalog.get(networkKey);
 
       state.loadingTraffic = true;
       els.loadTrafficBtn.disabled = true;
-      setStatus(`Cargando red oficial (${els.trafficNetworkSelect.selectedOptions[0].text})...`);
+      setStatus(`Cargando ${meta?.name || networkKey}...`);
 
       try {
         const res = await fetch(`/api/traffic?network=${encodeURIComponent(networkKey)}`);
@@ -1799,14 +1856,24 @@
           state.trafficById.set(String(cam.id), cam);
         }
 
+        const shortName = (meta?.name || data.name || networkKey).split("(")[0].trim();
+        state.loadedNetworks.set(networkKey, {
+          name: meta?.name || data.name,
+          shortName,
+          count: cams.length,
+          center: meta?.center,
+          zoom: meta?.zoom
+        });
+        renderLoadedNetworkTags();
+
         els.toggleTraffic.checked = true;
         refreshAllLayers();
 
-        if (jump) {
-          map.flyTo({ center: [jump[0], jump[1]], zoom: jump[2], essential: true });
+        if (meta?.center) {
+          map.flyTo({ center: meta.center, zoom: meta.zoom || 10, essential: true });
         }
 
-        setStatus(`${data.name}: ${cams.length} cámaras viales exactas cargadas (pines naranjas).`);
+        setStatus(`${data.name}: ${cams.length} cámaras cargadas. Total viales en mapa: ${state.trafficById.size}.`);
       } catch (err) {
         setStatus(`Red vial: ${err.message}`, true);
       } finally {
@@ -1816,7 +1883,7 @@
     }
     els.loadTrafficBtn.addEventListener("click", loadOfficialTrafficNetwork);
 
-    // 6. Cargar streams.json
+    // 7. Cargar streams.json
     async function loadLiveCatalog() {
       try {
         const res = await fetch("./streams.json");
@@ -1836,13 +1903,13 @@
       }
     }
 
-    // 7. Consultar Windy API v3
+    // 8. Consultar Windy API v3
     async function fetchWindyWebcams() {
       if (state.loadingWindy) return;
 
       if (!els.toggleWindy.checked) {
         refreshAllLayers();
-        setStatus(`Windy apagado. Redes viales: ${state.trafficById.size} · Mis enlaces: ${state.customById.size}.`);
+        setStatus(`Windy apagado. Viales: ${state.trafficById.size} · Mis enlaces: ${state.customById.size}.`);
         return;
       }
 
@@ -1851,7 +1918,6 @@
       const east  = clamp(b.getEast(), -180, 180).toFixed(4);
       const south = clamp(b.getSouth(), -85, 85).toFixed(4);
       const west  = clamp(b.getWest(), -180, 180).toFixed(4);
-
       if (Number(north) <= Number(south) || Number(east) <= Number(west)) return;
 
       const grid = els.gridDensity.value || "3";
@@ -1924,14 +1990,14 @@
       return cam;
     }
 
-    // 8. Renderizadores de video (YouTube, Canal YT, HLS, MP4, Imagen, Redes Viales con fallback)
+    // 9. Renderizadores de video / foto
     function mountAutoRefreshImage(imageUrl, title, refreshSec, container) {
       container.innerHTML = "";
       const img = document.createElement("img");
       img.alt = title || "Cámara";
       img.referrerPolicy = "no-referrer";
       const sep = imageUrl.includes("?") ? "&" : "?";
-      img.src = `${imageUrl}${sep}_t=${Date.now()}`;
+      img.src = refreshSec > 0 ? `${imageUrl}${sep}_t=${Date.now()}` : imageUrl;
       img.onerror = () => {
         container.innerHTML = `<div style="padding:20px;color:#fca5a5;">No se pudo cargar la captura de esta cámara en este momento.</div>`;
       };
@@ -1955,9 +2021,9 @@
       const fallbackToImage = () => {
         runCleanup();
         if (cam.imageUrl) {
-          activeCleanup = mountAutoRefreshImage(cam.imageUrl, cam.title, cam.refreshSec || 45, container);
+          activeCleanup = mountAutoRefreshImage(cam.imageUrl, cam.title, cam.refreshSec ?? 30, container);
         } else {
-          container.innerHTML = `<div style="padding:20px;color:#fca5a5;">Señal de video no disponible temporalmente en el servidor origen.</div>`;
+          container.innerHTML = `<div style="padding:20px;color:#fca5a5;">Señal no disponible temporalmente en el servidor origen.</div>`;
         }
       };
 
@@ -2098,7 +2164,7 @@
       return () => {};
     }
 
-    // 9. Modales individuales
+    // 10. Modales individuales
     function resetPlayerStage() {
       if (typeof state.modalCleanup === "function") {
         state.modalCleanup();
@@ -2154,7 +2220,8 @@
 
         const badge = document.createElement("span");
         badge.className = "badge badge-traffic";
-        badge.textContent = preferSnapshot ? `${cam.network} · FOTO` : `${cam.network} · VIDEO`;
+        const refreshNote = cam.refreshSec > 0 ? ` (${cam.refreshSec}s)` : "";
+        badge.textContent = preferSnapshot ? `${cam.network} · FOTO${refreshNote}` : `${cam.network} · VIDEO`;
         els.modalMeta.appendChild(badge);
 
         const place = document.createElement("span");
@@ -2339,7 +2406,7 @@
       setStatus(`Enlace "${item.title}" eliminado.`);
     });
 
-    // 10. Modal agregar enlace propio
+    // 11. Modal agregar enlace propio
     function updateUrlPreviewHints() {
       const raw = els.camUrlInput.value.trim();
       const forced = els.camTypeSelect.value;
@@ -2509,7 +2576,7 @@
       }
     });
 
-    // 11. Mosaico 2x2 (compatible con Windy, Redes Viales, Enlaces propios y streams.json)
+    // 12. Mosaico 2x2
     function cleanupAllMosaic() {
       for (const fn of state.mosaicCleanups) {
         try { fn(); } catch {}
@@ -2562,7 +2629,7 @@
           card.innerHTML = `
             <div class="mosaic-empty">
               <strong>Espacio ${i + 1} disponible</strong>
-              <span>Abre cualquier cámara (Windy, Red Vial o enlace propio) y pulsa "+ Al mosaico".</span>
+              <span>Abre cualquier cámara (Red Vial, Windy o enlace propio) y pulsa "+ Al mosaico".</span>
             </div>
           `;
           els.mosaicGrid.appendChild(card);
@@ -2657,7 +2724,7 @@
       }
     }
 
-    // Controles del Radar En Vivo
+    // Controles Radar En Vivo
     els.radarToggleBtn.addEventListener("click", () => els.radarPanel.classList.toggle("collapsed"));
     els.radarHideBtn.addEventListener("click", () => els.radarPanel.classList.add("collapsed"));
     els.scopeViewBtn.addEventListener("click", () => {
@@ -2695,6 +2762,8 @@
     els.clearBtn.addEventListener("click", () => {
       state.windyById.clear();
       state.trafficById.clear();
+      state.loadedNetworks.clear();
+      renderLoadedNetworkTags();
       refreshAllLayers();
       setStatus(`Capas públicas limpias. Tus ${state.customById.size} enlace(s) siguen activos.`);
     });
@@ -2722,6 +2791,7 @@
 
     map.on("load", () => {
       initClusterSources();
+      loadTrafficCatalogMenu();
       loadCustomCameras();
       loadLiveCatalog();
       fetchWindyWebcams();
