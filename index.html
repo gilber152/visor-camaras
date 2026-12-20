@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Visor Global de Cámaras Públicas (Clima y Tráfico)</title>
+  <title>Visor Global de Cámaras Públicas (Clustering)</title>
 
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -18,7 +18,6 @@
       --muted: #94a3b8;
       --windy: #38bdf8;
       --live: #ef4444;
-      --accent: #22c55e;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -32,7 +31,7 @@
 
     #map { width: 100%; height: 100vh; }
 
-    /* Modo oscuro sobre OpenStreetMap sin alterar marcadores ni interfaz */
+    /* Modo oscuro sobre OpenStreetMap sin alterar marcadores ni burbujas */
     #map .maplibregl-canvas {
       filter: invert(92%) hue-rotate(180deg) brightness(95%) contrast(92%);
     }
@@ -43,7 +42,7 @@
       top: 14px;
       left: 14px;
       z-index: 10;
-      width: 310px;
+      width: 315px;
       max-width: calc(100vw - 28px);
       background: var(--panel);
       border: 1px solid var(--border);
@@ -94,25 +93,40 @@
       border-color: #0369a1;
     }
     .btn-primary:hover { background: #0369a1; }
+    .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+
+    .btn-secondary {
+      background: #1e293b;
+      border-color: #334155;
+      font-weight: 500;
+    }
+    .btn-secondary:hover { background: #334155; }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
+    }
 
     .quick-jumps {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
       margin-bottom: 10px;
     }
 
     .quick-jumps button {
-      padding: 6px;
-      font-size: 0.76rem;
+      padding: 6px 4px;
+      font-size: 0.74rem;
       font-weight: 500;
     }
     .quick-jumps button:hover { background: #1e293b; }
 
     .toggles {
       display: flex;
-      gap: 12px;
-      font-size: 0.8rem;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.78rem;
       margin-bottom: 10px;
     }
 
@@ -134,14 +148,14 @@
 
     .status.error { color: #fca5a5; }
 
-    /* Marcadores personalizados */
+    /* Pines individuales */
     .cam-marker {
-      width: 16px;
-      height: 16px;
+      width: 15px;
+      height: 15px;
       border-radius: 50%;
       border: 2px solid #ffffff;
       cursor: pointer;
-      box-shadow: 0 0 10px rgba(0, 0, 0, 0.7);
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.75);
       transition: transform 0.15s ease;
     }
     .cam-marker:hover { transform: scale(1.35); }
@@ -150,6 +164,26 @@
       background: var(--live);
       box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.35);
     }
+
+    /* Burbujas de clustering */
+    .cluster-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.78rem;
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+      transition: transform 0.15s ease;
+      user-select: none;
+    }
+    .cluster-marker:hover { transform: scale(1.12); }
+    .cluster-sm { width: 32px; height: 32px; background: rgba(2, 132, 199, 0.92); }
+    .cluster-md { width: 40px; height: 40px; background: rgba(99, 102, 241, 0.92); font-size: 0.82rem; }
+    .cluster-lg { width: 48px; height: 48px; background: rgba(225, 29, 72, 0.92); font-size: 0.85rem; }
 
     /* Barra inferior de atribución obligatoria */
     .attribution-bar {
@@ -267,18 +301,22 @@
   <div id="map"></div>
 
   <aside class="controls">
-    <h1>Visor de Cámaras Públicas</h1>
-    <p class="subtitle">Windy Webcams (clima/timelapse) + transmisiones en vivo</p>
+    <h1>Visor Global de Cámaras</h1>
+    <p class="subtitle">Clustering + cuadrícula múltiple + en vivo</p>
 
     <div class="quick-jumps">
       <button type="button" data-jump="-66.59,8.0,5">Venezuela</button>
-      <button type="button" data-jump="-80.19,25.76,7">Florida</button>
+      <button type="button" data-jump="-80.19,25.76,6">Florida</button>
       <button type="button" data-jump="2.35,46.8,4">Europa</button>
+      <button type="button" data-jump="-25,22,2">Mundo</button>
     </div>
 
     <div class="toggles">
-      <label><input type="checkbox" id="toggleWindy" checked /> Windy (Azul)</label>
-      <label><input type="checkbox" id="toggleLive" checked /> En Vivo (Rojo)</label>
+      <label><input type="checkbox" id="toggleWindy" checked /> Windy</label>
+      <label><input type="checkbox" id="toggleLive" checked /> En Vivo</label>
+      <label title="Conserva las cámaras ya cargadas al moverte a otras zonas">
+        <input type="checkbox" id="toggleAccumulate" checked /> Acumular
+      </label>
     </div>
 
     <div class="field">
@@ -293,9 +331,23 @@
       </select>
     </div>
 
-    <button type="button" id="refreshBtn" class="btn-primary">
-      Buscar cámaras en esta zona
-    </button>
+    <div class="field">
+      <label for="gridDensity">Cobertura por búsqueda</label>
+      <select id="gridDensity">
+        <option value="3" selected>Alta (3×3 · hasta 450 cámaras)</option>
+        <option value="2">Media (2×2 · hasta 200 cámaras)</option>
+        <option value="1">Rápida (1×1 · hasta 50 cámaras)</option>
+      </select>
+    </div>
+
+    <div class="action-row">
+      <button type="button" id="refreshBtn" class="btn-primary">
+        Buscar en esta zona
+      </button>
+      <button type="button" id="clearBtn" class="btn-secondary" title="Vaciar cámaras acumuladas">
+        Limpiar
+      </button>
+    </div>
 
     <div id="statusBox" class="status">Iniciando mapa...</div>
   </aside>
@@ -328,13 +380,14 @@
 
   <script>
     const state = {
-      windyMarkers: [],
-      liveMarkers: [],
-      liveCatalog: [],
-      hlsInstance: null
+      windyById: new Map(),
+      liveById: new Map(),
+      markersOnScreen: {},
+      dataVersion: 0,
+      hlsInstance: null,
+      loading: false
     };
 
-    // Mapa base gratuito de OpenStreetMap (sin clave de API) con estilo oscuro por CSS
     const map = new maplibregl.Map({
       container: "map",
       style: {
@@ -349,7 +402,7 @@
         },
         layers: [{ id: "osm-layer", type: "raster", source: "osm-base" }]
       },
-      center: [-66.5897, 8.0], // Venezuela por defecto
+      center: [-66.5897, 8.0],
       zoom: 5
     });
 
@@ -357,9 +410,12 @@
 
     const els = {
       category: document.getElementById("categoryFilter"),
+      gridDensity: document.getElementById("gridDensity"),
       toggleWindy: document.getElementById("toggleWindy"),
       toggleLive: document.getElementById("toggleLive"),
+      toggleAccumulate: document.getElementById("toggleAccumulate"),
       refreshBtn: document.getElementById("refreshBtn"),
+      clearBtn: document.getElementById("clearBtn"),
       status: document.getElementById("statusBox"),
       modal: document.getElementById("playerModal"),
       modalTitle: document.getElementById("modalTitle"),
@@ -379,62 +435,209 @@
       return Math.max(min, Math.min(max, val));
     }
 
-    function clearMarkers(list) {
-      list.forEach(m => m.remove());
-      list.length = 0;
+    // 1. Fuente GeoJSON con Supercluster integrado de MapLibre
+    function initClusterSource() {
+      map.addSource("cameras", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+        cluster: true,
+        clusterMaxZoom: 13,
+        clusterRadius: 55
+      });
+
+      // Capa invisible para activar el motor interno de clustering de MapLibre
+      map.addLayer({
+        id: "cameras-cluster-engine",
+        type: "circle",
+        source: "cameras",
+        paint: {
+          "circle-radius": 1,
+          "circle-opacity": 0
+        }
+      });
+
+      map.on("render", () => {
+        if (map.isSourceLoaded("cameras")) updateVisibleMarkers();
+      });
+      map.on("idle", () => {
+        if (map.isSourceLoaded("cameras")) updateVisibleMarkers();
+      });
     }
 
-    // 1. Cargar catálogo local de streams en vivo (YouTube / HLS)
+    function rebuildClusterGeoJSON() {
+      const features = [];
+
+      if (els.toggleWindy.checked) {
+        for (const [id, cam] of state.windyById.entries()) {
+          const lat = cam.location?.latitude;
+          const lng = cam.location?.longitude;
+          if (typeof lat !== "number" || typeof lng !== "number") continue;
+
+          features.push({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [lng, lat] },
+            properties: {
+              uid: `w_${id}`,
+              kind: "windy",
+              refId: id,
+              isLive: Boolean(cam.player?.live),
+              title: `${cam.title || "Cámara Windy"} (${cam.location?.city || cam.location?.country || ""})`
+            }
+          });
+        }
+      }
+
+      if (els.toggleLive.checked) {
+        for (const [id, item] of state.liveById.entries()) {
+          if (typeof item.lat !== "number" || typeof item.lng !== "number") continue;
+
+          features.push({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [item.lng, item.lat] },
+            properties: {
+              uid: `l_${id}`,
+              kind: "live",
+              refId: id,
+              isLive: true,
+              title: `[EN VIVO] ${item.title}`
+            }
+          });
+        }
+      }
+
+      // Incrementar versión fuerza a refrescar los contadores de los clusters en pantalla
+      state.dataVersion++;
+      const source = map.getSource("cameras");
+      if (source) {
+        source.setData({ type: "FeatureCollection", features });
+      }
+    }
+
+    function createClusterElement(clusterId, count, coords) {
+      const el = document.createElement("div");
+      const sizeClass = count >= 100 ? "cluster-lg" : count >= 25 ? "cluster-md" : "cluster-sm";
+      el.className = `cluster-marker ${sizeClass}`;
+      el.textContent = count >= 1000 ? `${(count / 1000).toFixed(1)}k` : String(count);
+      el.title = `${count} cámaras agrupadas (clic para acercar)`;
+
+      el.addEventListener("click", async () => {
+        try {
+          const zoom = await map.getSource("cameras").getClusterExpansionZoom(clusterId);
+          map.easeTo({ center: coords, zoom: Math.min(zoom + 0.4, 15) });
+        } catch {
+          map.easeTo({ center: coords, zoom: Math.min(map.getZoom() + 2, 15) });
+        }
+      });
+
+      return el;
+    }
+
+    function createPointElement(props) {
+      const el = document.createElement("div");
+      el.className = `cam-marker ${props.isLive ? "live" : "windy"}`;
+      el.title = props.title || "Cámara pública";
+
+      el.addEventListener("click", () => {
+        if (props.kind === "windy") {
+          const cam = state.windyById.get(props.refId);
+          if (cam) openWindyModalWithRefresh(cam);
+        } else {
+          const item = state.liveById.get(props.refId);
+          if (item) openLiveStreamModal(item);
+        }
+      });
+
+      return el;
+    }
+
+    function updateVisibleMarkers() {
+      const features = map.querySourceFeatures("cameras");
+      const nextMarkers = {};
+      const seen = new Set();
+
+      for (const feature of features) {
+        const coords = feature.geometry.coordinates;
+        const props = feature.properties;
+        const isCluster = Boolean(props.cluster);
+        const key = isCluster
+          ? `v${state.dataVersion}_c_${props.cluster_id}`
+          : `p_${props.uid}`;
+
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        let marker = state.markersOnScreen[key];
+        if (!marker) {
+          const el = isCluster
+            ? createClusterElement(props.cluster_id, props.point_count, coords)
+            : createPointElement(props);
+          marker = new maplibregl.Marker({ element: el }).setLngLat(coords).addTo(map);
+        } else {
+          marker.setLngLat(coords);
+        }
+        nextMarkers[key] = marker;
+      }
+
+      for (const key in state.markersOnScreen) {
+        if (!nextMarkers[key]) {
+          state.markersOnScreen[key].remove();
+        }
+      }
+      state.markersOnScreen = nextMarkers;
+    }
+
+    // 2. Cargar catálogo local de streams en vivo
     async function loadLiveCatalog() {
       try {
         const res = await fetch("./streams.json");
-        if (!res.ok) throw new Error("No se encontró streams.json");
-        state.liveCatalog = await res.json();
-        renderLiveMarkers();
+        if (!res.ok) return;
+        const items = await res.json();
+        state.liveById.clear();
+        for (const item of items) {
+          const id = String(item.id || `${item.lat},${item.lng}`);
+          state.liveById.set(id, item);
+        }
+        rebuildClusterGeoJSON();
       } catch (err) {
         console.warn("Catálogo live opcional no cargado:", err.message);
       }
     }
 
-    function renderLiveMarkers() {
-      clearMarkers(state.liveMarkers);
-      if (!els.toggleLive.checked) return;
-
-      state.liveCatalog.forEach(item => {
-        if (typeof item.lat !== "number" || typeof item.lng !== "number") return;
-
-        const el = document.createElement("div");
-        el.className = "cam-marker live";
-        el.title = `[EN VIVO] ${item.title}`;
-        el.addEventListener("click", () => openLiveStreamModal(item));
-
-        const marker = new maplibregl.Marker({ element: el })
-          .setLngLat([item.lng, item.lat])
-          .addTo(map);
-
-        state.liveMarkers.push(marker);
-      });
-    }
-
-    // 2. Consultar Windy Webcams API v3 a través de Cloudflare Pages Function
+    // 3. Consultar cuadrícula Windy a través del proxy en Cloudflare Pages
     async function fetchWindyWebcams() {
-      clearMarkers(state.windyMarkers);
+      if (state.loading) return;
+
       if (!els.toggleWindy.checked) {
-        setStatus(`Capa Windy desactivada. ${state.liveMarkers.length} cámara(s) en vivo visibles.`);
+        rebuildClusterGeoJSON();
+        setStatus(`Capa Windy apagada. ${state.liveById.size} cámara(s) en vivo cargadas.`);
         return;
       }
 
+      if (!els.toggleAccumulate.checked) {
+        state.windyById.clear();
+      }
+
       const b = map.getBounds();
-      // Windy API v3 exige el orden exacto: north,east,south,west
       const north = clamp(b.getNorth(), -85, 85).toFixed(4);
       const east  = clamp(b.getEast(), -180, 180).toFixed(4);
       const south = clamp(b.getSouth(), -85, 85).toFixed(4);
       const west  = clamp(b.getWest(), -180, 180).toFixed(4);
 
-      const params = new URLSearchParams({ bbox: `${north},${east},${south},${west}` });
+      if (Number(north) <= Number(south) || Number(east) <= Number(west)) {
+        setStatus("Ajusta ligeramente el mapa antes de buscar.", true);
+        return;
+      }
+
+      const grid = els.gridDensity.value || "3";
+      const params = new URLSearchParams({
+        bbox: `${north},${east},${south},${west}`,
+        grid
+      });
       if (els.category.value) params.set("categories", els.category.value);
 
-      setStatus("Consultando cámaras en esta zona...");
+      state.loading = true;
+      els.refreshBtn.disabled = true;
+      setStatus(`Escaneando cuadrícula ${grid}×${grid} en esta zona...`);
 
       try {
         const res = await fetch(`/api/webcams?${params.toString()}`);
@@ -444,41 +647,88 @@
           throw new Error(data.error || `Error HTTP ${res.status}`);
         }
 
-        const webcams = Array.isArray(data.webcams) ? data.webcams : [];
+        const now = Date.now();
+        const list = Array.isArray(data.webcams) ? data.webcams : [];
+        let added = 0;
 
-        webcams.forEach(cam => {
-          const lat = cam.location?.latitude;
-          const lng = cam.location?.longitude;
-          if (typeof lat !== "number" || typeof lng !== "number") return;
+        for (const cam of list) {
+          const id = String(cam.webcamId ?? cam.id ?? `${cam.location?.latitude},${cam.location?.longitude}`);
+          if (!state.windyById.has(id)) added++;
+          cam._fetchedAt = now;
+          state.windyById.set(id, cam);
+        }
 
-          const hasLive = Boolean(cam.player?.live);
-          const el = document.createElement("div");
-          el.className = `cam-marker ${hasLive ? "live" : "windy"}`;
-          el.title = `${cam.title} (${cam.location?.city || cam.location?.country || ""})`;
-          el.addEventListener("click", () => openWindyModal(cam));
+        rebuildClusterGeoJSON();
 
-          const marker = new maplibregl.Marker({ element: el })
-            .setLngLat([lng, lat])
-            .addTo(map);
-
-          state.windyMarkers.push(marker);
-        });
-
-        const total = data.total ?? webcams.length;
-        const zoomHint = total > 50 ? " Acerca el mapa para ver más detalle." : "";
-        setStatus(`Mostrando ${webcams.length} de ${total} cámaras Windy en esta vista.${zoomHint}`);
+        const totalInView = data.total ?? list.length;
+        const rateWarn = data.rateLimited ? " (algunas subzonas limitadas por Windy; prueba 2×2)" : "";
+        setStatus(
+          `Cargadas ${state.windyById.size} cámaras en el mapa (+${added} nuevas). ` +
+          `Windy reporta ${totalInView.toLocaleString("es-VE")} en esta vista.${rateWarn}`
+        );
       } catch (err) {
         setStatus(`Windy: ${err.message}`, true);
+      } finally {
+        state.loading = false;
+        els.refreshBtn.disabled = false;
       }
     }
 
-    // 3. Reproductor modal (Windy estable + botón opcional de señal externa, YouTube Live o HLS)
+    // 4. Reproductor modal + renovación automática de enlaces antiguos (> 8 min)
     function resetPlayerStage() {
       if (state.hlsInstance) {
         state.hlsInstance.destroy();
         state.hlsInstance = null;
       }
       els.playerStage.innerHTML = "";
+    }
+
+    async function openWindyModalWithRefresh(cam) {
+      const ageMs = Date.now() - (cam._fetchedAt || 0);
+      if (ageMs <= 8 * 60 * 1000) {
+        openWindyModal(cam);
+        return;
+      }
+
+      // Renovar token del reproductor si pasaron más de 8 minutos en caché local
+      const lat = cam.location?.latitude;
+      const lng = cam.location?.longitude;
+      if (typeof lat !== "number" || typeof lng !== "number") {
+        openWindyModal(cam);
+        return;
+      }
+
+      resetPlayerStage();
+      els.modalTitle.textContent = cam.title || "Cámara Windy";
+      els.modalMeta.textContent = "Actualizando enlace del reproductor...";
+      els.playerStage.innerHTML = `<div style="padding:24px;color:#94a3b8;">Renovando sesión de Windy...</div>`;
+      els.modal.classList.add("open");
+
+      try {
+        const delta = 0.01;
+        const bbox = [
+          clamp(lat + delta, -85, 85).toFixed(4),
+          clamp(lng + delta, -180, 180).toFixed(4),
+          clamp(lat - delta, -85, 85).toFixed(4),
+          clamp(lng - delta, -180, 180).toFixed(4)
+        ].join(",");
+
+        const res = await fetch(`/api/webcams?bbox=${encodeURIComponent(bbox)}&grid=1`);
+        const data = await res.json();
+        const targetId = String(cam.webcamId ?? cam.id);
+        const fresh = (data.webcams || []).find(c => String(c.webcamId ?? c.id) === targetId);
+
+        if (fresh) {
+          fresh._fetchedAt = Date.now();
+          state.windyById.set(targetId, fresh);
+          openWindyModal(fresh);
+          return;
+        }
+      } catch (err) {
+        console.warn("No se pudo renovar el token:", err.message);
+      }
+
+      openWindyModal(cam);
     }
 
     function openWindyModal(cam) {
@@ -618,9 +868,20 @@
     });
 
     els.refreshBtn.addEventListener("click", fetchWindyWebcams);
-    els.category.addEventListener("change", fetchWindyWebcams);
-    els.toggleWindy.addEventListener("change", fetchWindyWebcams);
-    els.toggleLive.addEventListener("change", renderLiveMarkers);
+
+    els.clearBtn.addEventListener("click", () => {
+      state.windyById.clear();
+      rebuildClusterGeoJSON();
+      setStatus("Mapa limpio. Muévete a una zona y pulsa 'Buscar en esta zona'.");
+    });
+
+    els.category.addEventListener("change", () => {
+      state.windyById.clear();
+      fetchWindyWebcams();
+    });
+
+    els.toggleWindy.addEventListener("change", rebuildClusterGeoJSON);
+    els.toggleLive.addEventListener("change", rebuildClusterGeoJSON);
 
     document.querySelectorAll("[data-jump]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -630,8 +891,8 @@
       });
     });
 
-    // Carga inicial al terminar de renderizar el mapa
     map.on("load", () => {
+      initClusterSource();
       loadLiveCatalog();
       fetchWindyWebcams();
     });
