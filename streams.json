@@ -1,0 +1,26 @@
+[
+  {
+    "id": "ejemplo-trafico-yt",
+    "title": "Ejemplo: Cámara Vial en Vivo (YouTube Live)",
+    "city": "Caracas",
+    "country": "Venezuela",
+    "category": "traffic",
+    "lat": 10.4806,
+    "lng": -66.9036,
+    "type": "youtube",
+    "videoId": "REEMPLAZAR_CON_ID_YOUTUBE_LIVE",
+    "sourceLabel": "YouTube Live"
+  },
+  {
+    "id": "ejemplo-clima-hls",
+    "title": "Ejemplo: Estación Costera / Clima (HLS .m3u8)",
+    "city": "Miami",
+    "country": "Estados Unidos",
+    "category": "meteo",
+    "lat": 25.7617,
+    "lng": -80.1918,
+    "type": "hls",
+    "streamUrl": "https://REEMPLAZAR_CON_STREAM_PUBLICO.m3u8",
+    "sourceLabel": "Stream HLS Público"
+  }
+]
