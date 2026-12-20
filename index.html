@@ -32,6 +32,11 @@
 
     #map { width: 100%; height: 100vh; }
 
+    /* Modo oscuro sobre OpenStreetMap sin alterar marcadores ni interfaz */
+    #map .maplibregl-canvas {
+      filter: invert(92%) hue-rotate(180deg) brightness(95%) contrast(92%);
+    }
+
     /* Panel de control superior izquierdo */
     .controls {
       position: absolute;
@@ -195,7 +200,15 @@
     }
 
     .modal-title { font-size: 1rem; font-weight: 600; }
-    .modal-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .modal-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
 
     .badge {
       display: inline-block;
@@ -203,11 +216,19 @@
       font-weight: 700;
       padding: 2px 7px;
       border-radius: 999px;
-      margin-right: 6px;
       vertical-align: middle;
     }
     .badge-live { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid var(--live); }
     .badge-windy { background: rgba(56, 189, 248, 0.2); color: #bae6fd; border: 1px solid var(--windy); }
+
+    .mode-btn {
+      width: auto;
+      padding: 3px 9px;
+      font-size: 0.72rem;
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+    .mode-btn:hover { background: #334155; }
 
     .close-btn {
       width: auto;
@@ -313,24 +334,20 @@
       hlsInstance: null
     };
 
-    // Mapa base oscuro gratuito (Carto Dark Matter + atribución OSM)
+    // Mapa base gratuito de OpenStreetMap (sin clave de API) con estilo oscuro por CSS
     const map = new maplibregl.Map({
       container: "map",
       style: {
         version: 8,
         sources: {
-          "carto-dark": {
+          "osm-base": {
             type: "raster",
-            tiles: [
-              "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-              "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
-              "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png"
-            ],
+            tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
             tileSize: 256,
-            attribution: "&copy; OpenStreetMap contributors &copy; CARTO"
+            attribution: "&copy; OpenStreetMap contributors"
           }
         },
-        layers: [{ id: "carto-dark-layer", type: "raster", source: "carto-dark" }]
+        layers: [{ id: "osm-layer", type: "raster", source: "osm-base" }]
       },
       center: [-66.5897, 8.0], // Venezuela por defecto
       zoom: 5
@@ -455,7 +472,7 @@
       }
     }
 
-    // 3. Reproductor modal (Windy iframe, YouTube Live iframe o HLS .m3u8)
+    // 3. Reproductor modal (Windy estable + botón opcional de señal externa, YouTube Live o HLS)
     function resetPlayerStage() {
       if (state.hlsInstance) {
         state.hlsInstance.destroy();
@@ -467,20 +484,53 @@
     function openWindyModal(cam) {
       resetPlayerStage();
 
-      const isLive = Boolean(cam.player?.live);
-      const embedUrl = cam.player?.live || cam.player?.day || cam.player?.month;
+      const liveUrl = cam.player?.live || null;
+      const dayUrl = cam.player?.day || cam.player?.month || null;
+      let showingLive = !dayUrl && Boolean(liveUrl);
 
       els.modalTitle.textContent = cam.title || "Cámara Windy";
       const place = [cam.location?.city, cam.location?.region, cam.location?.country]
         .filter(Boolean)
         .join(", ");
 
-      els.modalMeta.innerHTML = "";
-      const badge = document.createElement("span");
-      badge.className = `badge ${isLive ? "badge-live" : "badge-windy"}`;
-      badge.textContent = isLive ? "EN VIVO" : "TIMELAPSE WINDY";
-      els.modalMeta.appendChild(badge);
-      els.modalMeta.appendChild(document.createTextNode(place || "Ubicación pública"));
+      function loadIframe(url) {
+        els.playerStage.innerHTML = "";
+        if (!url) {
+          els.playerStage.innerHTML = `<div style="padding:24px;color:#fca5a5;">Esta cámara no tiene reproductor disponible en este momento.</div>`;
+          return;
+        }
+        const iframe = document.createElement("iframe");
+        iframe.src = url;
+        iframe.allowFullscreen = true;
+        iframe.referrerPolicy = "no-referrer-when-downgrade";
+        els.playerStage.appendChild(iframe);
+      }
+
+      function renderHeader() {
+        els.modalMeta.innerHTML = "";
+
+        const badge = document.createElement("span");
+        badge.className = `badge ${showingLive ? "badge-live" : "badge-windy"}`;
+        badge.textContent = showingLive ? "EN VIVO (EXTERNO)" : "TIMELAPSE WINDY";
+        els.modalMeta.appendChild(badge);
+
+        const placeSpan = document.createElement("span");
+        placeSpan.textContent = place || "Ubicación pública";
+        els.modalMeta.appendChild(placeSpan);
+
+        if (liveUrl && dayUrl) {
+          const toggleBtn = document.createElement("button");
+          toggleBtn.type = "button";
+          toggleBtn.className = "mode-btn";
+          toggleBtn.textContent = showingLive ? "Volver a Timelapse" : "Probar señal en vivo";
+          toggleBtn.addEventListener("click", () => {
+            showingLive = !showingLive;
+            renderHeader();
+            loadIframe(showingLive ? liveUrl : dayUrl);
+          });
+          els.modalMeta.appendChild(toggleBtn);
+        }
+      }
 
       els.modalCoords.textContent = `Coord: ${cam.location.latitude.toFixed(4)}, ${cam.location.longitude.toFixed(4)}`;
 
@@ -491,16 +541,8 @@
         els.modalExternalLink.style.display = "none";
       }
 
-      if (embedUrl) {
-        const iframe = document.createElement("iframe");
-        iframe.src = embedUrl;
-        iframe.allowFullscreen = true;
-        iframe.referrerPolicy = "no-referrer-when-downgrade";
-        els.playerStage.appendChild(iframe);
-      } else {
-        els.playerStage.textContent = "Esta cámara no tiene reproductor disponible en este momento.";
-      }
-
+      renderHeader();
+      loadIframe(showingLive ? liveUrl : dayUrl);
       els.modal.classList.add("open");
     }
 
@@ -513,7 +555,10 @@
       badge.className = "badge badge-live";
       badge.textContent = item.sourceLabel || "EN VIVO";
       els.modalMeta.appendChild(badge);
-      els.modalMeta.appendChild(document.createTextNode(`${item.city}, ${item.country}`));
+
+      const placeSpan = document.createElement("span");
+      placeSpan.textContent = `${item.city}, ${item.country}`;
+      els.modalMeta.appendChild(placeSpan);
 
       els.modalCoords.textContent = `Coord: ${item.lat.toFixed(4)}, ${item.lng.toFixed(4)}`;
       els.modalExternalLink.style.display = "none";
