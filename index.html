@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Visor Global de Cámaras Públicas (Clustering)</title>
+  <title>Visor Global de Cámaras Públicas (Satélite + Mosaico 2×2)</title>
 
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -18,6 +18,7 @@
       --muted: #94a3b8;
       --windy: #38bdf8;
       --live: #ef4444;
+      --accent: #22c55e;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -31,8 +32,8 @@
 
     #map { width: 100%; height: 100vh; }
 
-    /* Modo oscuro sobre OpenStreetMap sin alterar marcadores ni burbujas */
-    #map .maplibregl-canvas {
+    /* El filtro oscuro solo aplica en modo mapa OSM; en satélite se desactiva */
+    #map.map-dark .maplibregl-canvas {
       filter: invert(92%) hue-rotate(180deg) brightness(95%) contrast(92%);
     }
 
@@ -42,7 +43,7 @@
       top: 14px;
       left: 14px;
       z-index: 10;
-      width: 315px;
+      width: 320px;
       max-width: calc(100vw - 28px);
       background: var(--panel);
       border: 1px solid var(--border);
@@ -61,7 +62,7 @@
     .subtitle {
       font-size: 0.78rem;
       color: var(--muted);
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     .field { margin-bottom: 10px; }
@@ -79,13 +80,13 @@
       border: 1px solid var(--border);
       background: #111827;
       color: var(--text);
-      font-size: 0.85rem;
+      font-size: 0.84rem;
     }
 
     button {
       cursor: pointer;
       font-weight: 600;
-      transition: background 0.15s ease;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
 
     .btn-primary {
@@ -101,6 +102,33 @@
       font-weight: 500;
     }
     .btn-secondary:hover { background: #334155; }
+
+    .btn-mosaic {
+      margin-top: 8px;
+      background: #0f766e;
+      border-color: #115e59;
+    }
+    .btn-mosaic:hover { background: #115e59; }
+
+    /* Selector Mapa Oscuro / Satélite */
+    .basemap-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .basemap-switch button {
+      padding: 6px 8px;
+      font-size: 0.76rem;
+      background: #111827;
+      color: var(--muted);
+    }
+    .basemap-switch button.active {
+      background: #1e293b;
+      color: #ffffff;
+      border-color: var(--windy);
+    }
 
     .action-row {
       display: grid;
@@ -185,7 +213,7 @@
     .cluster-md { width: 40px; height: 40px; background: rgba(99, 102, 241, 0.92); font-size: 0.82rem; }
     .cluster-lg { width: 48px; height: 48px; background: rgba(225, 29, 72, 0.92); font-size: 0.85rem; }
 
-    /* Barra inferior de atribución obligatoria */
+    /* Barra inferior de atribución */
     .attribution-bar {
       position: absolute;
       bottom: 10px;
@@ -201,7 +229,7 @@
     .attribution-bar a { color: var(--windy); text-decoration: none; }
     .attribution-bar a:hover { text-decoration: underline; }
 
-    /* Modal del reproductor */
+    /* Modal individual */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -216,7 +244,7 @@
 
     .modal {
       width: 100%;
-      max-width: 820px;
+      max-width: 840px;
       background: #0f172a;
       border: 1px solid var(--border);
       border-radius: 14px;
@@ -227,10 +255,16 @@
     .modal-header {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       gap: 12px;
       padding: 14px 16px;
       border-bottom: 1px solid var(--border);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
     }
 
     .modal-title { font-size: 1rem; font-weight: 600; }
@@ -246,7 +280,7 @@
 
     .badge {
       display: inline-block;
-      font-size: 0.7rem;
+      font-size: 0.68rem;
       font-weight: 700;
       padding: 2px 7px;
       border-radius: 999px;
@@ -264,9 +298,23 @@
     }
     .mode-btn:hover { background: #334155; }
 
+    .pin-btn {
+      width: auto;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      background: #0f766e;
+      border-color: #115e59;
+    }
+    .pin-btn:hover { background: #115e59; }
+    .pin-btn.pinned {
+      background: #334155;
+      border-color: #475569;
+    }
+
     .close-btn {
       width: auto;
       padding: 6px 12px;
+      font-size: 0.78rem;
       background: #1e293b;
     }
 
@@ -295,14 +343,147 @@
       border-top: 1px solid var(--border);
     }
     .modal-footer a { color: var(--windy); text-decoration: none; }
+
+    /* Pantalla completa del Mosaico 2x2 */
+    .mosaic-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: #060a13;
+      display: none;
+      flex-direction: column;
+    }
+    .mosaic-overlay.open { display: flex; }
+
+    .mosaic-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      background: #0f172a;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .mosaic-topbar h2 {
+      font-size: 0.98rem;
+      font-weight: 600;
+    }
+
+    .mosaic-topbar-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .mosaic-topbar-actions button {
+      width: auto;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+    }
+
+    .mosaic-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding: 10px;
+      overflow: auto;
+    }
+
+    @media (max-width: 820px) {
+      .mosaic-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+      }
+      .mosaic-slot { min-height: 260px; }
+    }
+
+    .mosaic-slot {
+      display: flex;
+      flex-direction: column;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .mosaic-slot-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      background: #111827;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+    }
+
+    .mosaic-slot-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 600;
+    }
+
+    .mosaic-slot-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mosaic-slot-tools button {
+      width: auto;
+      padding: 3px 8px;
+      font-size: 0.7rem;
+      background: #1e293b;
+    }
+
+    .mosaic-slot-body {
+      flex: 1;
+      position: relative;
+      background: #000;
+      min-height: 0;
+    }
+
+    .mosaic-slot-body iframe,
+    .mosaic-slot-body video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .mosaic-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      height: 100%;
+      padding: 20px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      gap: 6px;
+      background: #0b1120;
+    }
+    .mosaic-empty strong { color: var(--text); font-size: 0.9rem; }
   </style>
 </head>
 <body>
-  <div id="map"></div>
+  <div id="map" class="map-dark"></div>
 
   <aside class="controls">
     <h1>Visor Global de Cámaras</h1>
-    <p class="subtitle">Clustering + cuadrícula múltiple + en vivo</p>
+    <p class="subtitle">Clustering + satélite + mosaico 2×2</p>
+
+    <div class="basemap-switch" role="group" aria-label="Tipo de mapa">
+      <button type="button" id="btnMapDark" class="active">Mapa oscuro</button>
+      <button type="button" id="btnMapSat">Satélite</button>
+    </div>
 
     <div class="quick-jumps">
       <button type="button" data-jump="-66.59,8.0,5">Venezuela</button>
@@ -349,6 +530,10 @@
       </button>
     </div>
 
+    <button type="button" id="openMosaicBtn" class="btn-mosaic">
+      Abrir Mosaico (0/4)
+    </button>
+
     <div id="statusBox" class="status">Iniciando mapa...</div>
   </aside>
 
@@ -359,6 +544,7 @@
     <a href="https://www.windy.com/webcams/add" target="_blank" rel="noopener noreferrer">añadir cámara</a>
   </footer>
 
+  <!-- Modal individual -->
   <div id="playerModal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal">
       <div class="modal-header">
@@ -366,7 +552,10 @@
           <div class="modal-title" id="modalTitle">Cámara</div>
           <div class="modal-meta" id="modalMeta"></div>
         </div>
-        <button type="button" class="close-btn" id="closeModalBtn">Cerrar</button>
+        <div class="modal-actions">
+          <button type="button" class="pin-btn" id="pinMosaicBtn">+ Al mosaico</button>
+          <button type="button" class="close-btn" id="closeModalBtn">Cerrar</button>
+        </div>
       </div>
       <div class="player-stage" id="playerStage"></div>
       <div class="modal-footer">
@@ -378,14 +567,31 @@
     </div>
   </div>
 
+  <!-- Overlay Mosaico 4 cámaras -->
+  <section id="mosaicOverlay" class="mosaic-overlay" aria-label="Mosaico de 4 cámaras">
+    <header class="mosaic-topbar">
+      <h2 id="mosaicHeading">Mosaico de Monitoreo (0/4)</h2>
+      <div class="mosaic-topbar-actions">
+        <button type="button" id="clearMosaicBtn" class="btn-secondary">Vaciar mosaico</button>
+        <button type="button" id="closeMosaicBtn" class="btn-primary">Volver al mapa</button>
+      </div>
+    </header>
+    <div id="mosaicGrid" class="mosaic-grid"></div>
+  </section>
+
   <script>
+    const MAX_MOSAIC = 4;
+
     const state = {
       windyById: new Map(),
       liveById: new Map(),
       markersOnScreen: {},
       dataVersion: 0,
       hlsInstance: null,
-      loading: false
+      loading: false,
+      currentModalEntry: null,
+      mosaicSlots: [],       // Array de hasta 4 objetos { uid, kind, data, preferLive }
+      mosaicHls: new Map()   // uid -> Hls instance activa dentro del mosaico
     };
 
     const map = new maplibregl.Map({
@@ -398,9 +604,43 @@
             tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
             tileSize: 256,
             attribution: "&copy; OpenStreetMap contributors"
+          },
+          "esri-sat": {
+            type: "raster",
+            tiles: [
+              "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+            ],
+            tileSize: 256,
+            attribution: "&copy; Esri, Maxar, Earthstar Geographics"
+          },
+          "esri-labels": {
+            type: "raster",
+            tiles: [
+              "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
+            ],
+            tileSize: 256
           }
         },
-        layers: [{ id: "osm-layer", type: "raster", source: "osm-base" }]
+        layers: [
+          {
+            id: "osm-layer",
+            type: "raster",
+            source: "osm-base",
+            layout: { visibility: "visible" }
+          },
+          {
+            id: "sat-layer",
+            type: "raster",
+            source: "esri-sat",
+            layout: { visibility: "none" }
+          },
+          {
+            id: "sat-labels-layer",
+            type: "raster",
+            source: "esri-labels",
+            layout: { visibility: "none" }
+          }
+        ]
       },
       center: [-66.5897, 8.0],
       zoom: 5
@@ -409,6 +649,9 @@
     map.addControl(new maplibregl.NavigationControl(), "top-right");
 
     const els = {
+      mapEl: document.getElementById("map"),
+      btnMapDark: document.getElementById("btnMapDark"),
+      btnMapSat: document.getElementById("btnMapSat"),
       category: document.getElementById("categoryFilter"),
       gridDensity: document.getElementById("gridDensity"),
       toggleWindy: document.getElementById("toggleWindy"),
@@ -416,6 +659,7 @@
       toggleAccumulate: document.getElementById("toggleAccumulate"),
       refreshBtn: document.getElementById("refreshBtn"),
       clearBtn: document.getElementById("clearBtn"),
+      openMosaicBtn: document.getElementById("openMosaicBtn"),
       status: document.getElementById("statusBox"),
       modal: document.getElementById("playerModal"),
       modalTitle: document.getElementById("modalTitle"),
@@ -423,7 +667,13 @@
       modalCoords: document.getElementById("modalCoords"),
       modalExternalLink: document.getElementById("modalExternalLink"),
       playerStage: document.getElementById("playerStage"),
-      closeModalBtn: document.getElementById("closeModalBtn")
+      pinMosaicBtn: document.getElementById("pinMosaicBtn"),
+      closeModalBtn: document.getElementById("closeModalBtn"),
+      mosaicOverlay: document.getElementById("mosaicOverlay"),
+      mosaicHeading: document.getElementById("mosaicHeading"),
+      mosaicGrid: document.getElementById("mosaicGrid"),
+      clearMosaicBtn: document.getElementById("clearMosaicBtn"),
+      closeMosaicBtn: document.getElementById("closeMosaicBtn")
     };
 
     function setStatus(msg, isError = false) {
@@ -435,7 +685,24 @@
       return Math.max(min, Math.min(max, val));
     }
 
-    // 1. Fuente GeoJSON con Supercluster integrado de MapLibre
+    // 1. Alternador Mapa Oscuro / Vista Satelital
+    function setBasemap(mode) {
+      const isSat = mode === "sat";
+      els.mapEl.classList.toggle("map-dark", !isSat);
+      els.btnMapDark.classList.toggle("active", !isSat);
+      els.btnMapSat.classList.toggle("active", isSat);
+
+      if (map.getLayer("osm-layer")) {
+        map.setLayoutProperty("osm-layer", "visibility", isSat ? "none" : "visible");
+        map.setLayoutProperty("sat-layer", "visibility", isSat ? "visible" : "none");
+        map.setLayoutProperty("sat-labels-layer", "visibility", isSat ? "visible" : "none");
+      }
+    }
+
+    els.btnMapDark.addEventListener("click", () => setBasemap("dark"));
+    els.btnMapSat.addEventListener("click", () => setBasemap("sat"));
+
+    // 2. Fuente GeoJSON con clustering nativo de MapLibre
     function initClusterSource() {
       map.addSource("cameras", {
         type: "geojson",
@@ -445,7 +712,6 @@
         clusterRadius: 55
       });
 
-      // Capa invisible para activar el motor interno de clustering de MapLibre
       map.addLayer({
         id: "cameras-cluster-engine",
         type: "circle",
@@ -505,7 +771,6 @@
         }
       }
 
-      // Incrementar versión fuerza a refrescar los contadores de los clusters en pantalla
       state.dataVersion++;
       const source = map.getSource("cameras");
       if (source) {
@@ -586,7 +851,7 @@
       state.markersOnScreen = nextMarkers;
     }
 
-    // 2. Cargar catálogo local de streams en vivo
+    // 3. Cargar catálogo local de streams en vivo
     async function loadLiveCatalog() {
       try {
         const res = await fetch("./streams.json");
@@ -603,7 +868,7 @@
       }
     }
 
-    // 3. Consultar cuadrícula Windy a través del proxy en Cloudflare Pages
+    // 4. Consultar cuadrícula Windy a través del proxy en Cloudflare Pages
     async function fetchWindyWebcams() {
       if (state.loading) return;
 
@@ -674,35 +939,14 @@
       }
     }
 
-    // 4. Reproductor modal + renovación automática de enlaces antiguos (> 8 min)
-    function resetPlayerStage() {
-      if (state.hlsInstance) {
-        state.hlsInstance.destroy();
-        state.hlsInstance = null;
-      }
-      els.playerStage.innerHTML = "";
-    }
-
-    async function openWindyModalWithRefresh(cam) {
+    // Helper para renovar token de una cámara Windy si superó 8 minutos
+    async function ensureFreshWindyCam(cam) {
       const ageMs = Date.now() - (cam._fetchedAt || 0);
-      if (ageMs <= 8 * 60 * 1000) {
-        openWindyModal(cam);
-        return;
-      }
+      if (ageMs <= 8 * 60 * 1000) return cam;
 
-      // Renovar token del reproductor si pasaron más de 8 minutos en caché local
       const lat = cam.location?.latitude;
       const lng = cam.location?.longitude;
-      if (typeof lat !== "number" || typeof lng !== "number") {
-        openWindyModal(cam);
-        return;
-      }
-
-      resetPlayerStage();
-      els.modalTitle.textContent = cam.title || "Cámara Windy";
-      els.modalMeta.textContent = "Actualizando enlace del reproductor...";
-      els.playerStage.innerHTML = `<div style="padding:24px;color:#94a3b8;">Renovando sesión de Windy...</div>`;
-      els.modal.classList.add("open");
+      if (typeof lat !== "number" || typeof lng !== "number") return cam;
 
       try {
         const delta = 0.01;
@@ -721,22 +965,81 @@
         if (fresh) {
           fresh._fetchedAt = Date.now();
           state.windyById.set(targetId, fresh);
-          openWindyModal(fresh);
-          return;
+          return fresh;
         }
       } catch (err) {
         console.warn("No se pudo renovar el token:", err.message);
       }
+      return cam;
+    }
 
-      openWindyModal(cam);
+    // 5. Reproductor modal individual
+    function resetPlayerStage() {
+      if (state.hlsInstance) {
+        state.hlsInstance.destroy();
+        state.hlsInstance = null;
+      }
+      els.playerStage.innerHTML = "";
+    }
+
+    function updateModalPinButton() {
+      if (!state.currentModalEntry) {
+        els.pinMosaicBtn.style.display = "none";
+        return;
+      }
+      els.pinMosaicBtn.style.display = "inline-block";
+      const exists = state.mosaicSlots.some(s => s.uid === state.currentModalEntry.uid);
+      if (exists) {
+        els.pinMosaicBtn.textContent = "Quitar del mosaico";
+        els.pinMosaicBtn.classList.add("pinned");
+      } else if (state.mosaicSlots.length >= MAX_MOSAIC) {
+        els.pinMosaicBtn.textContent = "Mosaico lleno (4/4)";
+        els.pinMosaicBtn.classList.add("pinned");
+      } else {
+        els.pinMosaicBtn.textContent = `+ Al mosaico (${state.mosaicSlots.length}/${MAX_MOSAIC})`;
+        els.pinMosaicBtn.classList.remove("pinned");
+      }
+    }
+
+    function updateMosaicCounters() {
+      const count = state.mosaicSlots.length;
+      els.openMosaicBtn.textContent = `Abrir Mosaico (${count}/${MAX_MOSAIC})`;
+      els.mosaicHeading.textContent = `Mosaico de Monitoreo (${count}/${MAX_MOSAIC})`;
+      updateModalPinButton();
+    }
+
+    async function openWindyModalWithRefresh(cam) {
+      const ageMs = Date.now() - (cam._fetchedAt || 0);
+      if (ageMs <= 8 * 60 * 1000) {
+        openWindyModal(cam);
+        return;
+      }
+
+      resetPlayerStage();
+      els.modalTitle.textContent = cam.title || "Cámara Windy";
+      els.modalMeta.textContent = "Actualizando enlace del reproductor...";
+      els.playerStage.innerHTML = `<div style="padding:24px;color:#94a3b8;">Renovando sesión de Windy...</div>`;
+      els.modal.classList.add("open");
+
+      const fresh = await ensureFreshWindyCam(cam);
+      openWindyModal(fresh);
     }
 
     function openWindyModal(cam) {
       resetPlayerStage();
 
+      const id = String(cam.webcamId ?? cam.id ?? `${cam.location?.latitude},${cam.location?.longitude}`);
       const liveUrl = cam.player?.live || null;
       const dayUrl = cam.player?.day || cam.player?.month || null;
       let showingLive = !dayUrl && Boolean(liveUrl);
+
+      state.currentModalEntry = {
+        uid: `w_${id}`,
+        kind: "windy",
+        data: cam,
+        preferLive: showingLive
+      };
+      updateModalPinButton();
 
       els.modalTitle.textContent = cam.title || "Cámara Windy";
       const place = [cam.location?.city, cam.location?.region, cam.location?.country]
@@ -775,6 +1078,7 @@
           toggleBtn.textContent = showingLive ? "Volver a Timelapse" : "Probar señal en vivo";
           toggleBtn.addEventListener("click", () => {
             showingLive = !showingLive;
+            state.currentModalEntry.preferLive = showingLive;
             renderHeader();
             loadIframe(showingLive ? liveUrl : dayUrl);
           });
@@ -799,6 +1103,15 @@
     function openLiveStreamModal(item) {
       resetPlayerStage();
 
+      const id = String(item.id || `${item.lat},${item.lng}`);
+      state.currentModalEntry = {
+        uid: `l_${id}`,
+        kind: "live",
+        data: item,
+        preferLive: true
+      };
+      updateModalPinButton();
+
       els.modalTitle.textContent = item.title;
       els.modalMeta.innerHTML = "";
       const badge = document.createElement("span");
@@ -813,26 +1126,35 @@
       els.modalCoords.textContent = `Coord: ${item.lat.toFixed(4)}, ${item.lng.toFixed(4)}`;
       els.modalExternalLink.style.display = "none";
 
+      renderLiveIntoContainer(item, els.playerStage, hls => {
+        state.hlsInstance = hls;
+      });
+
+      els.modal.classList.add("open");
+    }
+
+    function renderLiveIntoContainer(item, container, onHlsCreated) {
+      container.innerHTML = "";
       if (item.type === "youtube") {
         if (!item.videoId || item.videoId.startsWith("REEMPLAZAR")) {
-          els.playerStage.innerHTML = `<div style="padding:24px;color:#fca5a5;">Configura un ID real de YouTube Live en <code>streams.json</code>.</div>`;
+          container.innerHTML = `<div style="padding:20px;color:#fca5a5;">Configura un ID real de YouTube Live en <code>streams.json</code>.</div>`;
         } else {
           const iframe = document.createElement("iframe");
           iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(item.videoId)}?autoplay=1&mute=1`;
           iframe.allow = "autoplay; encrypted-media; picture-in-picture";
           iframe.allowFullscreen = true;
-          els.playerStage.appendChild(iframe);
+          container.appendChild(iframe);
         }
       } else if (item.type === "hls") {
         if (!item.streamUrl || item.streamUrl.includes("REEMPLAZAR")) {
-          els.playerStage.innerHTML = `<div style="padding:24px;color:#fca5a5;">Configura una URL .m3u8 activa en <code>streams.json</code>.</div>`;
+          container.innerHTML = `<div style="padding:20px;color:#fca5a5;">Configura una URL .m3u8 activa en <code>streams.json</code>.</div>`;
         } else {
           const video = document.createElement("video");
           video.controls = true;
           video.autoplay = true;
           video.muted = true;
           video.playsInline = true;
-          els.playerStage.appendChild(video);
+          container.appendChild(video);
 
           if (Hls.isSupported()) {
             const hls = new Hls({ lowLatencyMode: true });
@@ -840,31 +1162,181 @@
             hls.attachMedia(video);
             hls.on(Hls.Events.ERROR, (_, errData) => {
               if (errData.fatal) {
-                els.playerStage.innerHTML = `<div style="padding:24px;color:#fca5a5;">No se pudo reproducir el stream HLS (posible caída o bloqueo CORS del origen).</div>`;
+                container.innerHTML = `<div style="padding:20px;color:#fca5a5;">No se pudo reproducir el stream HLS (posible caída o bloqueo CORS).</div>`;
               }
             });
-            state.hlsInstance = hls;
+            if (onHlsCreated) onHlsCreated(hls);
           } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
             video.src = item.streamUrl;
           }
         }
       }
-
-      els.modal.classList.add("open");
     }
 
     function closeModal() {
       els.modal.classList.remove("open");
       resetPlayerStage();
+      state.currentModalEntry = null;
+    }
+
+    // 6. Gestión del Mosaico 2x2 (4 cámaras simultáneas)
+    function destroyAllMosaicHls() {
+      for (const hls of state.mosaicHls.values()) {
+        try { hls.destroy(); } catch {}
+      }
+      state.mosaicHls.clear();
+    }
+
+    function toggleCurrentModalInMosaic() {
+      const entry = state.currentModalEntry;
+      if (!entry) return;
+
+      const idx = state.mosaicSlots.findIndex(s => s.uid === entry.uid);
+      if (idx !== -1) {
+        state.mosaicSlots.splice(idx, 1);
+        updateMosaicCounters();
+        return;
+      }
+
+      if (state.mosaicSlots.length >= MAX_MOSAIC) {
+        alert("El mosaico ya tiene 4 cámaras. Abre el mosaico y quita una para agregar otra.");
+        return;
+      }
+
+      state.mosaicSlots.push({
+        uid: entry.uid,
+        kind: entry.kind,
+        data: entry.data,
+        preferLive: entry.preferLive
+      });
+      updateMosaicCounters();
+    }
+
+    async function openMosaic() {
+      closeModal();
+      els.mosaicOverlay.classList.add("open");
+      await renderMosaicGrid();
+    }
+
+    function closeMosaic() {
+      els.mosaicOverlay.classList.remove("open");
+      destroyAllMosaicHls();
+      els.mosaicGrid.innerHTML = "";
+    }
+
+    async function renderMosaicGrid() {
+      destroyAllMosaicHls();
+      els.mosaicGrid.innerHTML = "";
+      updateMosaicCounters();
+
+      for (let i = 0; i < MAX_MOSAIC; i++) {
+        const slot = state.mosaicSlots[i];
+        const card = document.createElement("div");
+        card.className = "mosaic-slot";
+
+        if (!slot) {
+          card.innerHTML = `
+            <div class="mosaic-empty">
+              <strong>Espacio ${i + 1} disponible</strong>
+              <span>Vuelve al mapa, abre cualquier cámara y pulsa "+ Al mosaico".</span>
+            </div>
+          `;
+          els.mosaicGrid.appendChild(card);
+          continue;
+        }
+
+        const header = document.createElement("div");
+        header.className = "mosaic-slot-header";
+
+        const titleEl = document.createElement("div");
+        titleEl.className = "mosaic-slot-title";
+        const titleText = slot.kind === "windy"
+          ? `${slot.data.title || "Cámara Windy"}`
+          : slot.data.title;
+        titleEl.textContent = titleText;
+        titleEl.title = titleText;
+
+        const tools = document.createElement("div");
+        tools.className = "mosaic-slot-tools";
+
+        const body = document.createElement("div");
+        body.className = "mosaic-slot-body";
+
+        if (slot.kind === "windy") {
+          const freshCam = await ensureFreshWindyCam(slot.data);
+          slot.data = freshCam;
+
+          const liveUrl = freshCam.player?.live || null;
+          const dayUrl = freshCam.player?.day || freshCam.player?.month || null;
+
+          const mountWindySlot = () => {
+            body.innerHTML = "";
+            const url = (slot.preferLive && liveUrl) ? liveUrl : (dayUrl || liveUrl);
+            if (!url) {
+              body.innerHTML = `<div class="mosaic-empty">Reproductor no disponible.</div>`;
+              return;
+            }
+            const iframe = document.createElement("iframe");
+            iframe.src = url;
+            iframe.allowFullscreen = true;
+            iframe.referrerPolicy = "no-referrer-when-downgrade";
+            body.appendChild(iframe);
+          };
+
+          if (liveUrl && dayUrl) {
+            const modeBtn = document.createElement("button");
+            modeBtn.type = "button";
+            modeBtn.textContent = slot.preferLive ? "Timelapse" : "En vivo";
+            modeBtn.addEventListener("click", () => {
+              slot.preferLive = !slot.preferLive;
+              modeBtn.textContent = slot.preferLive ? "Timelapse" : "En vivo";
+              mountWindySlot();
+            });
+            tools.appendChild(modeBtn);
+          }
+
+          mountWindySlot();
+        } else {
+          renderLiveIntoContainer(slot.data, body, hls => {
+            state.mosaicHls.set(slot.uid, hls);
+          });
+        }
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.textContent = "Quitar";
+        removeBtn.addEventListener("click", () => {
+          state.mosaicSlots.splice(i, 1);
+          renderMosaicGrid();
+        });
+        tools.appendChild(removeBtn);
+
+        header.appendChild(titleEl);
+        header.appendChild(tools);
+        card.appendChild(header);
+        card.appendChild(body);
+        els.mosaicGrid.appendChild(card);
+      }
     }
 
     // Eventos de interfaz
+    els.pinMosaicBtn.addEventListener("click", toggleCurrentModalInMosaic);
+    els.openMosaicBtn.addEventListener("click", openMosaic);
+    els.closeMosaicBtn.addEventListener("click", closeMosaic);
+    els.clearMosaicBtn.addEventListener("click", () => {
+      state.mosaicSlots = [];
+      renderMosaicGrid();
+    });
+
     els.closeModalBtn.addEventListener("click", closeModal);
     els.modal.addEventListener("click", e => {
       if (e.target === els.modal) closeModal();
     });
     document.addEventListener("keydown", e => {
-      if (e.key === "Escape") closeModal();
+      if (e.key === "Escape") {
+        if (els.modal.classList.contains("open")) closeModal();
+        else if (els.mosaicOverlay.classList.contains("open")) closeMosaic();
+      }
     });
 
     els.refreshBtn.addEventListener("click", fetchWindyWebcams);
