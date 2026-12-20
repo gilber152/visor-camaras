@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Visor Global de Cámaras Públicas (13 Redes Viales + Windy + En Vivo)</title>
+  <title>Visor Global de Cámaras Públicas (En Vivo + Redes Viales + Cámaras Físicas OSM)</title>
 
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -20,6 +20,7 @@
       --live: #ef4444;
       --custom: #22c55e;
       --traffic: #f59e0b;
+      --physical: #a855f7;
       --target: #facc15;
     }
 
@@ -88,7 +89,7 @@
     }
 
     .controls h1 { font-size: 1rem; margin-bottom: 3px; letter-spacing: 0.2px; }
-    .subtitle { font-size: 0.74rem; color: var(--muted); margin-bottom: 10px; }
+    .subtitle { font-size: 0.73rem; color: var(--muted); margin-bottom: 10px; }
 
     .field { margin-bottom: 9px; }
     .field label {
@@ -125,6 +126,10 @@
     .btn-traffic { background: #b45309; border-color: #d97706; color: #fffbeb; }
     .btn-traffic:hover { background: #92400e; }
     .btn-traffic:disabled { opacity: 0.6; cursor: wait; }
+
+    .btn-physical { background: #7e22ce; border-color: #9333ea; color: #faf5ff; }
+    .btn-physical:hover { background: #6b21a8; }
+    .btn-physical:disabled { opacity: 0.6; cursor: wait; }
 
     .btn-add { background: #15803d; border-color: #166534; }
     .btn-add:hover { background: #166534; }
@@ -184,11 +189,7 @@
       align-items: center;
       margin-bottom: 5px;
     }
-    .network-box label {
-      color: #fde68a;
-      font-weight: 600;
-      font-size: 0.74rem;
-    }
+    .network-box label { color: #fde68a; font-weight: 600; font-size: 0.74rem; }
     .network-count-pill {
       font-size: 0.69rem;
       color: #fcd34d;
@@ -196,18 +197,9 @@
       padding: 1px 6px;
       border-radius: 999px;
     }
-    .network-row {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 6px;
-    }
+    .network-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
     .network-row button { width: auto; padding: 7px 10px; font-size: 0.76rem; }
-    .loaded-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      margin-top: 6px;
-    }
+    .loaded-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
     .loaded-tag {
       font-size: 0.67rem;
       background: rgba(245, 158, 11, 0.18);
@@ -218,6 +210,35 @@
       cursor: pointer;
     }
     .loaded-tag:hover { background: rgba(245, 158, 11, 0.32); }
+
+    /* Caja de Cámaras Físicas de Calle (OSM) */
+    .physical-box {
+      background: rgba(168, 85, 247, 0.1);
+      border: 1px solid rgba(168, 85, 247, 0.42);
+      border-radius: 9px;
+      padding: 9px;
+      margin-bottom: 9px;
+    }
+    .physical-box-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .physical-box-title { color: #e9d5ff; font-weight: 600; font-size: 0.74rem; }
+    .physical-pill {
+      font-size: 0.68rem;
+      color: #d8b4fe;
+      background: rgba(168, 85, 247, 0.22);
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+    .physical-hint {
+      font-size: 0.69rem;
+      color: #c4b5fd;
+      margin-top: 5px;
+      line-height: 1.3;
+    }
 
     .live-banner-toggle {
       display: flex;
@@ -256,13 +277,9 @@
     .dot-live { background: var(--live); }
     .dot-custom { background: var(--custom); }
     .dot-traffic { background: var(--traffic); }
+    .dot-physical { background: var(--physical); }
 
-    .mini-links {
-      display: flex;
-      justify-content: space-between;
-      gap: 6px;
-      margin-top: 6px;
-    }
+    .mini-links { display: flex; justify-content: space-between; gap: 6px; margin-top: 6px; }
     .mini-links button { padding: 5px 8px; font-size: 0.72rem; font-weight: 500; }
 
     .status {
@@ -275,7 +292,7 @@
     }
     .status.error { color: #fca5a5; }
 
-    /* Panel derecho: Radar de Cámaras En Vivo */
+    /* Panel derecho: Radar En Vivo */
     .radar-toggle-btn {
       position: absolute;
       top: 14px;
@@ -417,6 +434,43 @@
       transform: scale(1.4);
     }
 
+    /* Pines de Cámaras Físicas OSM (violeta con cono opcional) */
+    .phys-pin-wrap {
+      position: relative;
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+      z-index: 3;
+    }
+    .phys-pin-core {
+      position: relative;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--physical);
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.8);
+      z-index: 2;
+      transition: transform 0.15s ease;
+    }
+    .phys-pin-wrap:hover .phys-pin-core { transform: scale(1.35); }
+    .phys-pin-wrap.is-special .phys-pin-core {
+      background: #ec4899;
+      border-color: #fef08a;
+    }
+    .phys-fov-cone {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 58px;
+      height: 58px;
+      margin-left: -29px;
+      margin-top: -29px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Pines EN VIVO prioritarios */
     .live-pin-wrap {
       position: relative;
       display: flex;
@@ -425,7 +479,6 @@
       cursor: pointer;
       z-index: 6;
     }
-
     .live-pin-core {
       position: relative;
       width: 18px;
@@ -514,11 +567,15 @@
     .cluster-marker:hover { transform: scale(1.12); }
     .cluster-sm { width: 30px; height: 30px; background: rgba(2, 132, 199, 0.86); }
     .cluster-md { width: 38px; height: 38px; background: rgba(99, 102, 241, 0.88); font-size: 0.8rem; }
-    .cluster-lg { width: 46px; height: 46px; background: rgba(147, 51, 234, 0.9); font-size: 0.83rem; }
+    .cluster-lg { width: 46px; height: 46px; background: rgba(37, 99, 235, 0.9); font-size: 0.83rem; }
 
     .cluster-traffic-sm { width: 32px; height: 32px; background: rgba(217, 119, 6, 0.92); z-index: 4; }
     .cluster-traffic-md { width: 40px; height: 40px; background: rgba(234, 88, 12, 0.94); font-size: 0.8rem; z-index: 4; }
     .cluster-traffic-lg { width: 48px; height: 48px; background: rgba(194, 65, 12, 0.95); font-size: 0.84rem; z-index: 4; }
+
+    .cluster-phys-sm { width: 30px; height: 30px; background: rgba(147, 51, 234, 0.9); z-index: 3; }
+    .cluster-phys-md { width: 38px; height: 38px; background: rgba(126, 34, 206, 0.92); font-size: 0.8rem; z-index: 3; }
+    .cluster-phys-lg { width: 46px; height: 46px; background: rgba(107, 33, 168, 0.94); font-size: 0.83rem; z-index: 3; }
 
     .attribution-bar {
       position: absolute;
@@ -592,6 +649,7 @@
     .badge-windy { background: rgba(56, 189, 248, 0.2); color: #bae6fd; border: 1px solid var(--windy); }
     .badge-custom { background: rgba(34, 197, 94, 0.2); color: #bbf7d0; border: 1px solid var(--custom); }
     .badge-traffic { background: rgba(245, 158, 11, 0.2); color: #fde68a; border: 1px solid var(--traffic); }
+    .badge-physical { background: rgba(168, 85, 247, 0.22); color: #e9d5ff; border: 1px solid var(--physical); }
 
     .mode-btn { width: auto; padding: 3px 9px; font-size: 0.72rem; background: #1e293b; border: 1px solid #334155; }
     .mode-btn:hover { background: #334155; }
@@ -605,10 +663,52 @@
     .delete-btn:hover { background: #991b1b; }
 
     .player-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+    .player-stage.auto-height { aspect-ratio: auto; background: #0b1120; }
     .player-stage iframe, .player-stage video, .player-stage img {
       width: 100%; height: 100%; border: 0; display: block;
     }
     .player-stage img { object-fit: contain; }
+
+    /* Ficha técnica de cámara física OSM */
+    .phys-card { padding: 20px; }
+    .phys-notice {
+      background: rgba(168, 85, 247, 0.12);
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 0.8rem;
+      color: #e9d5ff;
+      margin-bottom: 14px;
+      line-height: 1.4;
+    }
+    .phys-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .phys-kv {
+      background: #111827;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+    }
+    .phys-kv-label { font-size: 0.7rem; color: var(--muted); margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.4px; }
+    .phys-kv-val { font-size: 0.86rem; font-weight: 600; color: var(--text); word-break: break-word; }
+    .phys-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .phys-link-btn {
+      display: inline-block;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-decoration: none;
+      color: #ffffff;
+    }
+    .phys-link-sv { background: #0284c7; border: 1px solid #0369a1; }
+    .phys-link-sv:hover { background: #0369a1; }
+    .phys-link-osm { background: #1e293b; border: 1px solid #334155; }
+    .phys-link-osm:hover { background: #334155; }
 
     .modal-footer {
       display: flex;
@@ -692,6 +792,7 @@
       .mosaic-grid { grid-template-columns: 1fr; grid-template-rows: auto; }
       .mosaic-slot { min-height: 260px; }
       .radar-panel { top: auto; bottom: 52px; max-height: 45vh; }
+      .phys-grid { grid-template-columns: 1fr; }
     }
 
     .mosaic-slot {
@@ -750,7 +851,7 @@
   <!-- Panel izquierdo -->
   <aside class="controls">
     <h1>Visor Global de Cámaras</h1>
-    <p class="subtitle">13 Redes Viales + Windy + Enlaces propios</p>
+    <p class="subtitle">En Vivo + 13 Redes Viales + Físicas OSM</p>
 
     <div class="basemap-switch" role="group" aria-label="Tipo de mapa">
       <button type="button" id="btnMapDark" class="active">Mapa oscuro</button>
@@ -765,7 +866,7 @@
     <div class="quick-jumps">
       <button type="button" data-jump="-66.59,8.0,5">Venezuela</button>
       <button type="button" data-jump="-97.74,30.26,5">EE. UU.</button>
-      <button type="button" data-jump="2.35,46.8,4">Europa</button>
+      <button type="button" data-jump="-3.7038,40.4168,13">Madrid</button>
       <button type="button" data-jump="103.82,1.35,5">Asia</button>
     </div>
 
@@ -784,7 +885,21 @@
       <div id="loadedNetworkTags" class="loaded-tags"></div>
     </div>
 
-    <label class="live-banner-toggle" title="Oculta timelapses azules y deja solo cámaras en vivo y redes viales">
+    <!-- Nueva capa: Cámaras Físicas de Calle (OpenStreetMap) -->
+    <div class="physical-box">
+      <div class="physical-box-header">
+        <span class="physical-box-title">Cámaras Físicas de Calle (OSM)</span>
+        <span id="physicalCountPill" class="physical-pill">0 cargadas</span>
+      </div>
+      <button type="button" id="scanPhysicalBtn" class="btn-physical">
+        Escanear cámaras físicas aquí
+      </button>
+      <div class="physical-hint">
+        Detecta postes CCTV, radares y lectores ALPR registrados en calles (sin video · requiere zoom de ciudad).
+      </div>
+    </div>
+
+    <label class="live-banner-toggle" title="Oculta timelapses azules y deja solo señales en vivo">
       <span>Solo cámaras EN VIVO</span>
       <input type="checkbox" id="toggleOnlyLive" />
     </label>
@@ -792,6 +907,7 @@
     <div class="toggles">
       <label><input type="checkbox" id="toggleWindy" checked /> <span class="dot dot-windy"></span>Windy</label>
       <label><input type="checkbox" id="toggleTraffic" checked /> <span class="dot dot-traffic"></span>Redes Viales</label>
+      <label><input type="checkbox" id="togglePhysical" checked /> <span class="dot dot-physical"></span>Físicas OSM</label>
       <label><input type="checkbox" id="toggleCustom" checked /> <span class="dot dot-custom"></span>Mis enlaces</label>
       <label><input type="checkbox" id="toggleLabels" checked /> Etiquetas aéreas</label>
     </div>
@@ -821,7 +937,7 @@
       <button type="button" id="refreshBtn" class="btn-primary">
         Buscar Windy aquí
       </button>
-      <button type="button" id="clearBtn" class="btn-secondary" title="Vaciar Windy y Redes Viales">
+      <button type="button" id="clearBtn" class="btn-secondary" title="Vaciar Windy, Viales y Físicas OSM">
         Limpiar
       </button>
     </div>
@@ -868,7 +984,8 @@
   <footer class="attribution-bar">
     Fuentes:
     <a href="https://www.windy.com/" target="_blank" rel="noopener noreferrer">Windy</a> ·
-    Caltrans · NYC DOT · Austin · Calgary · TfL · Fintraffic · LTA SG
+    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> ·
+    Caltrans · NYC DOT · Austin · Calgary · TfL · Fintraffic · LTA
   </footer>
 
   <!-- Modal: Pegar enlace propio -->
@@ -962,7 +1079,7 @@
     </div>
   </div>
 
-  <!-- Modal reproductor individual -->
+  <!-- Modal reproductor / ficha técnica -->
   <div id="playerModal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal">
       <div class="modal-header">
@@ -1003,22 +1120,26 @@
     const STORAGE_KEY = "visor_camaras_custom_v1";
 
     const state = {
-      trafficCatalog: new Map(), // key -> { key, region, name, mediaType, center, zoom }
-      loadedNetworks: new Map(), // key -> { name, count, center, zoom }
+      trafficCatalog: new Map(),
+      loadedNetworks: new Map(),
       windyById: new Map(),
       trafficById: new Map(),
+      physicalById: new Map(),
       liveById: new Map(),
       customById: new Map(),
       timelapseMarkers: {},
       trafficMarkers: {},
+      physicalMarkers: {},
       liveMarkers: new Map(),
       timelapseVersion: 0,
       trafficVersion: 0,
+      physicalVersion: 0,
       radarScope: "view",
       highlightedUid: null,
       modalCleanup: null,
       loadingWindy: false,
       loadingTraffic: false,
+      loadingPhysical: false,
       pickingCoords: false,
       currentModalEntry: null,
       mosaicSlots: [],
@@ -1077,11 +1198,14 @@
       trafficNetworkSelect: document.getElementById("trafficNetworkSelect"),
       loadTrafficBtn: document.getElementById("loadTrafficBtn"),
       loadedNetworkTags: document.getElementById("loadedNetworkTags"),
+      physicalCountPill: document.getElementById("physicalCountPill"),
+      scanPhysicalBtn: document.getElementById("scanPhysicalBtn"),
       category: document.getElementById("categoryFilter"),
       gridDensity: document.getElementById("gridDensity"),
       toggleOnlyLive: document.getElementById("toggleOnlyLive"),
       toggleWindy: document.getElementById("toggleWindy"),
       toggleTraffic: document.getElementById("toggleTraffic"),
+      togglePhysical: document.getElementById("togglePhysical"),
       toggleCustom: document.getElementById("toggleCustom"),
       toggleLabels: document.getElementById("toggleLabels"),
       refreshBtn: document.getElementById("refreshBtn"),
@@ -1170,7 +1294,7 @@
     els.btnMapDark.addEventListener("click", () => setBasemap("dark"));
     els.btnMapSat.addEventListener("click", () => setBasemap("sat"));
 
-    // Buscador de ciudad / avenida (Nominatim OSM)
+    // Buscador de ciudad / avenida
     els.placeSearchForm.addEventListener("submit", async e => {
       e.preventDefault();
       const q = els.placeSearchInput.value.trim();
@@ -1189,7 +1313,7 @@
           return;
         }
         const hit = results[0];
-        map.flyTo({ center: [Number(hit.lon), Number(hit.lat)], zoom: 13, essential: true });
+        map.flyTo({ center: [Number(hit.lon), Number(hit.lat)], zoom: 13.5, essential: true });
         map.once("moveend", () => fetchWindyWebcams());
         setStatus(`Ubicado en: ${hit.display_name}`);
       } catch (err) {
@@ -1199,7 +1323,7 @@
       }
     });
 
-    // 2. Cargar menú dinámico de Redes Viales desde /api/traffic?list=1
+    // 2. Menú dinámico de Redes Viales
     async function loadTrafficCatalogMenu() {
       try {
         const res = await fetch("/api/traffic?list=1");
@@ -1238,21 +1362,78 @@
 
     function renderLoadedNetworkTags() {
       els.loadedNetworkTags.innerHTML = "";
-      for (const [key, info] of state.loadedNetworks.entries()) {
+      for (const [, info] of state.loadedNetworks.entries()) {
         const tag = document.createElement("span");
         tag.className = "loaded-tag";
         tag.textContent = `${info.shortName} (${info.count})`;
         tag.title = `Clic para volar a ${info.name}`;
         tag.addEventListener("click", () => {
-          if (info.center) {
-            map.flyTo({ center: info.center, zoom: info.zoom || 10, essential: true });
-          }
+          if (info.center) map.flyTo({ center: info.center, zoom: info.zoom || 10, essential: true });
         });
         els.loadedNetworkTags.appendChild(tag);
       }
     }
 
-    // 3. Detección inteligente de enlaces
+    // 3. Escanear Cámaras Físicas de Calle (OpenStreetMap Overpass)
+    async function scanPhysicalStreetCameras() {
+      if (state.loadingPhysical) return;
+
+      const zoom = map.getZoom();
+      if (zoom < 11.5) {
+        setStatus("Acércate más a una ciudad o avenida (zoom 12+) para escanear cámaras físicas de calle.", true);
+        return;
+      }
+
+      const b = map.getBounds();
+      const north = clamp(b.getNorth(), -85, 85);
+      const east = clamp(b.getEast(), -180, 180);
+      const south = clamp(b.getSouth(), -85, 85);
+      const west = clamp(b.getWest(), -180, 180);
+
+      if ((north - south) > 0.45 || (east - west) > 0.55) {
+        setStatus("Área todavía muy grande para OpenStreetMap. Haz un poco más de zoom y vuelve a intentar.", true);
+        return;
+      }
+
+      const bbox = `${north.toFixed(4)},${east.toFixed(4)},${south.toFixed(4)},${west.toFixed(4)}`;
+
+      state.loadingPhysical = true;
+      els.scanPhysicalBtn.disabled = true;
+      setStatus("Escaneando cámaras físicas de calle en OpenStreetMap...");
+
+      try {
+        const res = await fetch(`/api/surveillance?bbox=${encodeURIComponent(bbox)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `Error HTTP ${res.status}`);
+
+        const list = Array.isArray(data.cameras) ? data.cameras : [];
+        let added = 0;
+        for (const cam of list) {
+          const id = String(cam.id);
+          if (!state.physicalById.has(id)) added++;
+          state.physicalById.set(id, cam);
+        }
+
+        els.togglePhysical.checked = true;
+        els.physicalCountPill.textContent = `${state.physicalById.size} cargadas`;
+        rebuildPhysicalGeoJSON();
+
+        if (list.length === 0) {
+          setStatus("OpenStreetMap no tiene cámaras físicas mapeadas en este cuadrante exacto.");
+        } else {
+          const truncNote = data.truncated ? " (límite de 600 por consulta; acerca más para ver todo)" : "";
+          setStatus(`OSM Físicas: ${list.length} encontradas aquí (+${added} nuevas). Total: ${state.physicalById.size}.${truncNote}`);
+        }
+      } catch (err) {
+        setStatus(`Físicas OSM: ${err.message}`, true);
+      } finally {
+        state.loadingPhysical = false;
+        els.scanPhysicalBtn.disabled = false;
+      }
+    }
+    els.scanPhysicalBtn.addEventListener("click", scanPhysicalStreetCameras);
+
+    // 4. Detección inteligente de enlaces
     function extractYouTubeId(url) {
       const match = url.match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|live\/|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
       return match ? match[1] : null;
@@ -1305,7 +1486,7 @@
       return { lat, lng };
     }
 
-    // 4. Enlaces locales (localStorage)
+    // 5. Enlaces locales (localStorage)
     function loadCustomCameras() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -1385,7 +1566,7 @@
       }
     }
 
-    // 5. Capas separadas con clustering independiente
+    // 6. Capas separadas con clustering independiente
     function initClusterSources() {
       map.addSource("cameras-timelapse", {
         type: "geojson",
@@ -1415,14 +1596,30 @@
         paint: { "circle-radius": 1, "circle-opacity": 0 }
       });
 
+      map.addSource("cameras-physical", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+        cluster: true,
+        clusterMaxZoom: 14,
+        clusterRadius: 42
+      });
+      map.addLayer({
+        id: "cameras-physical-engine",
+        type: "circle",
+        source: "cameras-physical",
+        paint: { "circle-radius": 1, "circle-opacity": 0 }
+      });
+
       map.on("render", () => {
         if (map.isSourceLoaded("cameras-timelapse")) updateTimelapseMarkers();
         if (map.isSourceLoaded("cameras-traffic")) updateTrafficMarkers();
+        if (map.isSourceLoaded("cameras-physical")) updatePhysicalMarkers();
       });
       map.on("moveend", () => syncLiveMarkersAndRadar());
       map.on("idle", () => {
         if (map.isSourceLoaded("cameras-timelapse")) updateTimelapseMarkers();
         if (map.isSourceLoaded("cameras-traffic")) updateTrafficMarkers();
+        if (map.isSourceLoaded("cameras-physical")) updatePhysicalMarkers();
         syncLiveMarkersAndRadar();
       });
     }
@@ -1430,6 +1627,7 @@
     function refreshAllLayers() {
       rebuildTimelapseGeoJSON();
       rebuildTrafficGeoJSON();
+      rebuildPhysicalGeoJSON();
       syncLiveMarkersAndRadar();
     }
 
@@ -1441,7 +1639,6 @@
           const lat = cam.location?.latitude;
           const lng = cam.location?.longitude;
           if (typeof lat !== "number" || typeof lng !== "number") continue;
-
           features.push({
             type: "Feature",
             geometry: { type: "Point", coordinates: [lng, lat] },
@@ -1476,6 +1673,29 @@
       }
       state.trafficVersion++;
       const src = map.getSource("cameras-traffic");
+      if (src) src.setData({ type: "FeatureCollection", features });
+    }
+
+    function rebuildPhysicalGeoJSON() {
+      const features = [];
+      if (els.togglePhysical.checked) {
+        for (const [id, cam] of state.physicalById.entries()) {
+          if (typeof cam.lat !== "number" || typeof cam.lng !== "number") continue;
+          features.push({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [cam.lng, cam.lat] },
+            properties: {
+              uid: `ph_${id}`,
+              refId: id,
+              title: `[OSM] ${cam.title}`,
+              isSpecial: Boolean(cam.isAlpr || cam.isSpeedCamera),
+              direction: cam.direction !== null && cam.direction !== undefined ? cam.direction : -1
+            }
+          });
+        }
+      }
+      state.physicalVersion++;
+      const src = map.getSource("cameras-physical");
       if (src) src.setData({ type: "FeatureCollection", features });
     }
 
@@ -1589,6 +1809,81 @@
         if (!next[k]) state.trafficMarkers[k].remove();
       }
       state.trafficMarkers = next;
+    }
+
+    function updatePhysicalMarkers() {
+      const features = map.querySourceFeatures("cameras-physical");
+      const next = {};
+      const seen = new Set();
+
+      for (const f of features) {
+        const coords = f.geometry.coordinates;
+        const p = f.properties;
+        const isCluster = Boolean(p.cluster);
+        const key = isCluster ? `phv${state.physicalVersion}_c_${p.cluster_id}` : `php_${p.uid}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        let marker = state.physicalMarkers[key];
+        if (!marker) {
+          let el;
+          if (isCluster) {
+            el = document.createElement("div");
+            const sc = p.point_count >= 100 ? "cluster-phys-lg" : p.point_count >= 25 ? "cluster-phys-md" : "cluster-phys-sm";
+            el.className = `cluster-marker ${sc}`;
+            el.textContent = p.point_count >= 1000 ? `${(p.point_count / 1000).toFixed(1)}k` : String(p.point_count);
+            el.title = `${p.point_count} cámaras físicas en calles (clic para acercar)`;
+            el.addEventListener("click", async () => {
+              if (state.pickingCoords) return;
+              try {
+                const z = await map.getSource("cameras-physical").getClusterExpansionZoom(p.cluster_id);
+                map.easeTo({ center: coords, zoom: Math.min(z + 0.6, 17) });
+              } catch {
+                map.easeTo({ center: coords, zoom: Math.min(map.getZoom() + 2, 17) });
+              }
+            });
+          } else {
+            el = document.createElement("div");
+            el.className = `phys-pin-wrap ${p.isSpecial ? "is-special" : ""}`;
+            el.title = p.title;
+
+            if (typeof p.direction === "number" && p.direction >= 0) {
+              const svgNS = "http://www.w3.org/2000/svg";
+              const svg = document.createElementNS(svgNS, "svg");
+              svg.setAttribute("viewBox", "0 0 64 64");
+              svg.setAttribute("class", "phys-fov-cone");
+              svg.style.transform = `rotate(${p.direction}deg)`;
+
+              const path = document.createElementNS(svgNS, "path");
+              path.setAttribute("d", "M32,32 L14,5 A32,32 0 0,1 50,5 Z");
+              path.setAttribute("fill", p.isSpecial ? "rgba(236, 72, 153, 0.32)" : "rgba(168, 85, 247, 0.34)");
+              path.setAttribute("stroke", p.isSpecial ? "rgba(254, 240, 138, 0.9)" : "rgba(216, 180, 254, 0.9)");
+              path.setAttribute("stroke-width", "1.2");
+              svg.appendChild(path);
+              el.appendChild(svg);
+            }
+
+            const core = document.createElement("div");
+            core.className = "phys-pin-core";
+            el.appendChild(core);
+
+            el.addEventListener("click", () => {
+              if (state.pickingCoords) return;
+              const cam = state.physicalById.get(p.refId);
+              if (cam) openPhysicalModal(cam);
+            });
+          }
+          marker = new maplibregl.Marker({ element: el }).setLngLat(coords).addTo(map);
+        } else {
+          marker.setLngLat(coords);
+        }
+        next[key] = marker;
+      }
+
+      for (const k in state.physicalMarkers) {
+        if (!next[k]) state.physicalMarkers[k].remove();
+      }
+      state.physicalMarkers = next;
     }
 
     function collectAllRadarEntries() {
@@ -1836,7 +2131,7 @@
       }
     }
 
-    // 6. Cargar Red Vial Oficial
+    // 7. Cargar Red Vial Oficial
     async function loadOfficialTrafficNetwork() {
       if (state.loadingTraffic) return;
       const networkKey = els.trafficNetworkSelect.value;
@@ -1883,7 +2178,7 @@
     }
     els.loadTrafficBtn.addEventListener("click", loadOfficialTrafficNetwork);
 
-    // 7. Cargar streams.json
+    // 8. Cargar streams.json
     async function loadLiveCatalog() {
       try {
         const res = await fetch("./streams.json");
@@ -1903,13 +2198,13 @@
       }
     }
 
-    // 8. Consultar Windy API v3
+    // 9. Consultar Windy API v3
     async function fetchWindyWebcams() {
       if (state.loadingWindy) return;
 
       if (!els.toggleWindy.checked) {
         refreshAllLayers();
-        setStatus(`Windy apagado. Viales: ${state.trafficById.size} · Mis enlaces: ${state.customById.size}.`);
+        setStatus(`Windy apagado. Viales: ${state.trafficById.size} · Físicas OSM: ${state.physicalById.size} · Enlaces: ${state.customById.size}.`);
         return;
       }
 
@@ -1948,7 +2243,7 @@
 
         const rateWarn = data.rateLimited ? " (límite Windy; prueba 2×2)" : "";
         setStatus(
-          `Windy: ${state.windyById.size} (${liveFound} live aquí) · Viales: ${state.trafficById.size} · Enlaces: ${state.customById.size}.${rateWarn}`
+          `Windy: ${state.windyById.size} (${liveFound} live aquí) · Viales: ${state.trafficById.size} · Físicas OSM: ${state.physicalById.size}.${rateWarn}`
         );
       } catch (err) {
         setStatus(`Windy: ${err.message}`, true);
@@ -1990,7 +2285,7 @@
       return cam;
     }
 
-    // 9. Renderizadores de video / foto
+    // 10. Renderizadores de video / foto
     function mountAutoRefreshImage(imageUrl, title, refreshSec, container) {
       container.innerHTML = "";
       const img = document.createElement("img");
@@ -2164,12 +2459,13 @@
       return () => {};
     }
 
-    // 10. Modales individuales
+    // 11. Modales individuales
     function resetPlayerStage() {
       if (typeof state.modalCleanup === "function") {
         state.modalCleanup();
         state.modalCleanup = null;
       }
+      els.playerStage.classList.remove("auto-height");
       els.playerStage.innerHTML = "";
     }
 
@@ -2197,6 +2493,91 @@
       els.openMosaicBtn.textContent = `Mosaico (${count}/${MAX_MOSAIC})`;
       els.mosaicHeading.textContent = `Mosaico de Monitoreo (${count}/${MAX_MOSAIC})`;
       updateModalPinButton();
+    }
+
+    function openPhysicalModal(cam) {
+      resetPlayerStage();
+      state.currentModalEntry = null;
+      updateModalPinButton();
+      els.deleteCustomBtn.style.display = "none";
+      els.playerStage.classList.add("auto-height");
+
+      els.modalTitle.textContent = cam.title || "Cámara física registrada";
+      els.modalMeta.innerHTML = "";
+      const badge = document.createElement("span");
+      badge.className = "badge badge-physical";
+      badge.textContent = cam.category;
+      els.modalMeta.appendChild(badge);
+      els.modalMeta.appendChild(document.createTextNode("Registro físico · OpenStreetMap"));
+
+      // Construir ficha segura con textContent (sin innerHTML sobre datos OSM)
+      const card = document.createElement("div");
+      card.className = "phys-card";
+
+      const notice = document.createElement("div");
+      notice.className = "phys-notice";
+      notice.textContent = "Este punto corresponde a una cámara física mapeada en la vía pública (circuito cerrado, vigilancia urbana o control vial). No dispone de transmisión pública en vivo; puedes verificar su ubicación exacta con Google Street View.";
+      card.appendChild(notice);
+
+      const grid = document.createElement("div");
+      grid.className = "phys-grid";
+
+      const fields = [
+        ["Tipo de cámara", cam.cameraType],
+        ["Montaje", cam.mount],
+        ["Zona vigilada", cam.zone],
+        ["Operador", cam.operator],
+        ["Fabricante / Marca", cam.manufacturer],
+        ["Dirección de enfoque", cam.direction !== null ? `${cam.direction}°` : "No registrada (360° / desconocida)"]
+      ];
+      if (cam.maxspeed) {
+        fields.push(["Límite de velocidad", cam.maxspeed]);
+      }
+
+      for (const [label, val] of fields) {
+        const box = document.createElement("div");
+        box.className = "phys-kv";
+        const l = document.createElement("div");
+        l.className = "phys-kv-label";
+        l.textContent = label;
+        const v = document.createElement("div");
+        v.className = "phys-kv-val";
+        v.textContent = val;
+        box.appendChild(l);
+        box.appendChild(v);
+        grid.appendChild(box);
+      }
+      card.appendChild(grid);
+
+      const actions = document.createElement("div");
+      actions.className = "phys-actions";
+
+      const svHeading = cam.direction !== null ? `&heading=${encodeURIComponent(cam.direction)}` : "";
+      const svLink = document.createElement("a");
+      svLink.className = "phys-link-btn phys-link-sv";
+      svLink.href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${cam.lat},${cam.lng}${svHeading}`;
+      svLink.target = "_blank";
+      svLink.rel = "noopener noreferrer";
+      svLink.textContent = "Verificar en Google Street View ↗";
+      actions.appendChild(svLink);
+
+      const osmLink = document.createElement("a");
+      osmLink.className = "phys-link-btn phys-link-osm";
+      osmLink.href = cam.osmUrl;
+      osmLink.target = "_blank";
+      osmLink.rel = "noopener noreferrer";
+      osmLink.textContent = "Ver nodo en OpenStreetMap ↗";
+      actions.appendChild(osmLink);
+
+      card.appendChild(actions);
+      els.playerStage.appendChild(card);
+
+      els.modalCoords.textContent = `GPS exacto: ${cam.lat.toFixed(6)}, ${cam.lng.toFixed(6)}`;
+      els.modalExternalLink.href = cam.osmUrl;
+      els.modalExternalLink.textContent = "Editar/reportar en OpenStreetMap ↗";
+      els.modalExternalLink.style.display = "inline";
+
+      els.modal.classList.add("open");
     }
 
     function openTrafficModal(cam) {
@@ -2406,7 +2787,7 @@
       setStatus(`Enlace "${item.title}" eliminado.`);
     });
 
-    // 11. Modal agregar enlace propio
+    // 12. Modal agregar enlace propio
     function updateUrlPreviewHints() {
       const raw = els.camUrlInput.value.trim();
       const forced = els.camTypeSelect.value;
@@ -2576,7 +2957,7 @@
       }
     });
 
-    // 12. Mosaico 2x2
+    // 13. Mosaico 2x2
     function cleanupAllMosaic() {
       for (const fn of state.mosaicCleanups) {
         try { fn(); } catch {}
@@ -2629,7 +3010,7 @@
           card.innerHTML = `
             <div class="mosaic-empty">
               <strong>Espacio ${i + 1} disponible</strong>
-              <span>Abre cualquier cámara (Red Vial, Windy o enlace propio) y pulsa "+ Al mosaico".</span>
+              <span>Abre cualquier cámara con señal (Red Vial, Windy o enlace propio) y pulsa "+ Al mosaico".</span>
             </div>
           `;
           els.mosaicGrid.appendChild(card);
@@ -2762,7 +3143,9 @@
     els.clearBtn.addEventListener("click", () => {
       state.windyById.clear();
       state.trafficById.clear();
+      state.physicalById.clear();
       state.loadedNetworks.clear();
+      els.physicalCountPill.textContent = "0 cargadas";
       renderLoadedNetworkTags();
       refreshAllLayers();
       setStatus(`Capas públicas limpias. Tus ${state.customById.size} enlace(s) siguen activos.`);
@@ -2776,6 +3159,7 @@
     els.toggleOnlyLive.addEventListener("change", refreshAllLayers);
     els.toggleWindy.addEventListener("change", refreshAllLayers);
     els.toggleTraffic.addEventListener("change", refreshAllLayers);
+    els.togglePhysical.addEventListener("change", rebuildPhysicalGeoJSON);
     els.toggleCustom.addEventListener("change", refreshAllLayers);
     els.toggleLabels.addEventListener("change", () => {
       document.body.classList.toggle("hide-labels", !els.toggleLabels.checked);
